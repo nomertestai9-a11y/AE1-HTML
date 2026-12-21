@@ -186,7 +186,6 @@ fun KodingHtmlApp(
     val completedLessonIds by viewModel.completedLessonIds.collectAsStateWithLifecycle()
 
     val remoteConfig by viewModel.remoteConfig.collectAsStateWithLifecycle()
-    val savedConfigUrl by viewModel.savedConfigUrl.collectAsStateWithLifecycle()
     val isCheckingConfig by viewModel.isCheckingConfig.collectAsStateWithLifecycle()
     val configStatusMessage by viewModel.configStatusMessage.collectAsStateWithLifecycle()
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
@@ -377,11 +376,9 @@ fun KodingHtmlApp(
                     composable(ROUTE_SUPPORT) {
                         SupportScreen(
                             remoteConfig = remoteConfig,
-                            savedConfigUrl = savedConfigUrl,
                             isCheckingConfig = isCheckingConfig,
                             statusMessage = configStatusMessage,
                             onCheckUpdates = { viewModel.refreshRemoteConfig() },
-                            onSaveAndCheckConfigUrl = { url -> viewModel.refreshRemoteConfig(overrideUrl = url) },
                             onShowUpdateDialog = viewModel::openUpdateDialog
                         )
                     }

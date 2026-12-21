@@ -48,9 +48,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val remoteConfig: StateFlow<RemoteAppConfig> = remoteConfigRepository.cachedConfig
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), RemoteAppConfig())
 
-    val savedConfigUrl: StateFlow<String> = remoteConfigRepository.configUrl
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
-
     private val _isCheckingConfig = MutableStateFlow(false)
     val isCheckingConfig: StateFlow<Boolean> = _isCheckingConfig.asStateFlow()
 
@@ -105,18 +102,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
         }
 
-        // Silent background check if creator already linked a Google Drive / GitHub JSON URL
+        // Silent background check against the embedded GitHub Raw config.json
         viewModelScope.launch {
-            val url = remoteConfigRepository.configUrl.first()
-            if (url.isNotBlank()) {
-                when (val result = remoteConfigRepository.fetchLatestConfig()) {
-                    is ConfigFetchResult.Success -> {
-                        if (isNewerVersionAvailable(result.config)) {
-                            _showUpdateDialog.value = true
-                        }
+            when (val result = remoteConfigRepository.fetchLatestConfig()) {
+                is ConfigFetchResult.Success -> {
+                    if (isNewerVersionAvailable(result.config)) {
+                        _showUpdateDialog.value = true
                     }
-                    else -> Unit
                 }
+                else -> Unit
             }
         }
     }
@@ -126,18 +120,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             config.apkDownloadUrl.isNotBlank()
     }
 
-    fun refreshRemoteConfig(overrideUrl: String? = null) {
+    fun refreshRemoteConfig() {
         if (_isCheckingConfig.value) return
         viewModelScope.launch {
             _isCheckingConfig.value = true
             _configStatusMessage.value = null
-            if (overrideUrl != null && overrideUrl.isBlank()) {
-                remoteConfigRepository.saveConfigUrl("")
-                _configStatusMessage.value = "Koneksi URL admin dihapus. Semua pelajaran lokal kembali mengikuti urutan biasa."
-                _isCheckingConfig.value = false
-                return@launch
-            }
-            when (val result = remoteConfigRepository.fetchLatestConfig(overrideUrl)) {
+            when (val result = remoteConfigRepository.fetchLatestConfig()) {
                 is ConfigFetchResult.Success -> {
                     val cfg = result.config
                     if (isNewerVersionAvailable(cfg)) {

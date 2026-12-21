@@ -26,11 +26,18 @@ data class RemoteAppConfig(
     val releaseNotes: String = "",
     val apkDownloadUrl: String = "",
     val youtubeChannelUrl: String = DEFAULT_YOUTUBE_CHANNEL_URL,
+    val whatsappUrl: String = "",
+    val telegramUrl: String = "",
+    val facebookUrl: String = "",
+    val instagramUrl: String = "",
+    val tiktokUrl: String = "",
     val episodeUrls: Map<Int, String> = DEFAULT_EPISODE_URLS,
     val fetchedAtMillis: Long = 0L
 ) {
     companion object {
-        const val DEFAULT_MAX_RELEASED_LESSON = 100
+        const val DEFAULT_CONFIG_URL =
+            "https://raw.githubusercontent.com/nomertestai9-a11y/AE1-HTML/refs/heads/main/config.json"
+        const val DEFAULT_MAX_RELEASED_LESSON = 2
         const val DEFAULT_YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@AsistenEditor1"
 
         val DEFAULT_EPISODE_URLS: Map<Int, String> = mapOf(
@@ -86,7 +93,7 @@ class RemoteConfigRepository(private val context: Context) {
     }
 
     val configUrl: Flow<String> = context.remoteConfigStore.data.map { prefs ->
-        prefs[Keys.CONFIG_URL].orEmpty()
+        prefs[Keys.CONFIG_URL].takeIf { !it.isNullOrBlank() } ?: RemoteAppConfig.DEFAULT_CONFIG_URL
     }
 
     val cachedConfig: Flow<RemoteAppConfig> = context.remoteConfigStore.data.map { prefs ->
@@ -99,36 +106,28 @@ class RemoteConfigRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveConfigUrl(url: String) {
-        context.remoteConfigStore.edit { prefs ->
-            prefs[Keys.CONFIG_URL] = url.trim()
-            if (url.isBlank()) {
-                prefs.remove(Keys.CACHED_JSON)
-                prefs.remove(Keys.FETCHED_AT)
-            }
-        }
-    }
-
-    suspend fun fetchLatestConfig(overrideUrl: String? = null): ConfigFetchResult {
-        val targetRawUrl = (overrideUrl ?: configUrl.first()).trim()
+    suspend fun fetchLatestConfig(): ConfigFetchResult {
+        val targetRawUrl = configUrl.first().trim()
         if (targetRawUrl.isBlank()) {
-            return ConfigFetchResult.EmptyUrl(
-                "URL konfigurasi admin belum diatur. Semua pelajaran lokal saat ini tetap terbuka bertahap."
-            )
+            return ConfigFetchResult.EmptyUrl("URL konfigurasi belum tersedia.")
         }
-        val normalizedUrl = DirectUrlHelper.toDirectDownloadUrl(targetRawUrl)
-        if (!DirectUrlHelper.isSafeHttpUrl(normalizedUrl)) {
-            return ConfigFetchResult.Error("Format URL tidak valid. Gunakan link https:// dari Google Drive atau GitHub.")
+        val baseUrl = DirectUrlHelper.toDirectDownloadUrl(targetRawUrl)
+        if (!DirectUrlHelper.isSafeHttpUrl(baseUrl)) {
+            return ConfigFetchResult.Error("Format URL konfigurasi tidak valid.")
         }
+        val separator = if (baseUrl.contains("?")) "&" else "?"
+        val requestUrl = "$baseUrl${separator}t=${System.currentTimeMillis()}"
 
         return withContext(Dispatchers.IO) {
             var connection: HttpURLConnection? = null
             try {
-                connection = (URL(normalizedUrl).openConnection() as HttpURLConnection).apply {
+                connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
+                    useCaches = false
                     connectTimeout = 8000
                     readTimeout = 8000
                     requestMethod = "GET"
+                    setRequestProperty("Cache-Control", "no-cache")
                     setRequestProperty("Accept", "application/json, text/plain, */*")
                 }
                 val responseCode = connection.responseCode
@@ -139,16 +138,11 @@ class RemoteConfigRepository(private val context: Context) {
                     it.readText()
                 }.trim()
                 if (!body.startsWith("{")) {
-                    return@withContext ConfigFetchResult.Error(
-                        "File yang dibaca bukan JSON valid. Pastikan link Google Drive disetel ke 'Siapa saja yang memiliki link'."
-                    )
+                    return@withContext ConfigFetchResult.Error("Respons server bukan JSON valid.")
                 }
                 val now = System.currentTimeMillis()
                 val parsed = parseConfig(body, now)
                 context.remoteConfigStore.edit { prefs ->
-                    if (overrideUrl != null) {
-                        prefs[Keys.CONFIG_URL] = targetRawUrl
-                    }
                     prefs[Keys.CACHED_JSON] = body
                     prefs[Keys.FETCHED_AT] = now.toString()
                 }
@@ -177,6 +171,11 @@ class RemoteConfigRepository(private val context: Context) {
                 RemoteAppConfig.DEFAULT_YOUTUBE_CHANNEL_URL
             ).ifBlank { RemoteAppConfig.DEFAULT_YOUTUBE_CHANNEL_URL }
 
+            fun optSafeUrl(key: String): String {
+                val raw = obj.optString(key, "").trim()
+                return if (DirectUrlHelper.isSafeHttpUrl(raw)) raw else ""
+            }
+
             val episodes = RemoteAppConfig.DEFAULT_EPISODE_URLS.toMutableMap()
             val episodesObj = obj.optJSONObject("episodeUrls")
             if (episodesObj != null) {
@@ -198,6 +197,11 @@ class RemoteConfigRepository(private val context: Context) {
                 releaseNotes = releaseNotes,
                 apkDownloadUrl = apkUrl,
                 youtubeChannelUrl = youtubeUrl,
+                whatsappUrl = optSafeUrl("whatsappUrl"),
+                telegramUrl = optSafeUrl("telegramUrl"),
+                facebookUrl = optSafeUrl("facebookUrl"),
+                instagramUrl = optSafeUrl("instagramUrl"),
+                tiktokUrl = optSafeUrl("tiktokUrl"),
                 episodeUrls = episodes,
                 fetchedAtMillis = fetchedAtMillis
             )
@@ -210,6 +214,11 @@ class RemoteConfigRepository(private val context: Context) {
   "releaseNotes": "Pelajaran #3 sudah dibuka dan perbaikan editor.",
   "apkDownloadUrl": "https://drive.google.com/file/d/ID_FILE_APK/view",
   "youtubeChannelUrl": "https://www.youtube.com/@AsistenEditor1",
+  "whatsappUrl": "",
+  "telegramUrl": "",
+  "facebookUrl": "",
+  "instagramUrl": "",
+  "tiktokUrl": "",
   "episodeUrls": {
     "1": "https://youtu.be/PiCqBnX6J2Y",
     "2": "https://youtu.be/zFF15Sjoeeg"

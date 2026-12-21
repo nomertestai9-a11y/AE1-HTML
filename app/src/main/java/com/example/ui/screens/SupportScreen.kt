@@ -24,16 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,15 +36,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,41 +54,45 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.RemoteAppConfig
-import com.example.data.RemoteConfigRepository
 import com.example.ui.components.ExternalLinkOpener
 import com.example.ui.theme.BrandCyanGlow
 import com.example.ui.theme.BrandOrangeGlow
-import com.example.ui.theme.CodeFontFamily
 
-private data class SocialChannelPlaceholder(
+private data class SocialChannelItem(
+    val id: String,
     val name: String,
     val description: String,
-    val icon: ImageVector
-)
-
-private val upcomingSocialChannels = listOf(
-    SocialChannelPlaceholder("WhatsApp", "Saluran bantuan & tanya cepat admin", Icons.AutoMirrored.Filled.Chat),
-    SocialChannelPlaceholder("Telegram", "Grup diskusi & file latihan HTML", Icons.AutoMirrored.Filled.Send),
-    SocialChannelPlaceholder("Facebook", "Halaman komunitas belajar coding", Icons.Filled.Public),
-    SocialChannelPlaceholder("Instagram", "Tips singkat & info jadwal upload", Icons.Filled.CameraAlt),
-    SocialChannelPlaceholder("TikTok", "Cuplikan trik HTML & tutorial cepat", Icons.Filled.MusicNote)
+    val icon: ImageVector,
+    val url: String
 )
 
 @Composable
 fun SupportScreen(
     remoteConfig: RemoteAppConfig,
-    savedConfigUrl: String,
     isCheckingConfig: Boolean,
     statusMessage: String?,
     onCheckUpdates: () -> Unit,
-    onSaveAndCheckConfigUrl: (String) -> Unit,
     onShowUpdateDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var showAdminConfig by remember { mutableStateOf(false) }
-    var urlInput by remember(savedConfigUrl) { mutableStateOf(savedConfigUrl) }
-    var showJsonFormatDialog by remember { mutableStateOf(false) }
+
+    val socialChannels = remember(
+        remoteConfig.whatsappUrl,
+        remoteConfig.telegramUrl,
+        remoteConfig.facebookUrl,
+        remoteConfig.instagramUrl,
+        remoteConfig.tiktokUrl
+    ) {
+        listOf(
+            SocialChannelItem("whatsapp", "WhatsApp", "Saluran bantuan & tanya cepat admin", Icons.AutoMirrored.Filled.Chat, remoteConfig.whatsappUrl),
+            SocialChannelItem("telegram", "Telegram", "Grup diskusi & file latihan HTML", Icons.AutoMirrored.Filled.Send, remoteConfig.telegramUrl),
+            SocialChannelItem("facebook", "Facebook", "Halaman komunitas belajar coding", Icons.Filled.Public, remoteConfig.facebookUrl),
+            SocialChannelItem("instagram", "Instagram", "Tips singkat & info jadwal upload", Icons.Filled.CameraAlt, remoteConfig.instagramUrl),
+            SocialChannelItem("tiktok", "TikTok", "Cuplikan trik HTML & tutorial cepat", Icons.Filled.MusicNote, remoteConfig.tiktokUrl)
+        )
+    }
+    val hasAnyUpcoming = socialChannels.any { it.url.isBlank() }
 
     val hasUpdate = remoteConfig.latestVersionCode > BuildConfig.VERSION_CODE &&
         remoteConfig.apkDownloadUrl.isNotBlank()
@@ -208,7 +202,11 @@ fun SupportScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Tautan di bawah sedang disiapkan dan akan diaktifkan pada pembaruan berikutnya.",
+                    text = if (hasAnyUpcoming) {
+                        "Tautan yang masih bertuliskan Segera hadir akan aktif otomatis begitu dirilis admin."
+                    } else {
+                        "Pilih saluran resmi Asisten Editor 1 di bawah ini untuk terhubung."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -217,13 +215,9 @@ fun SupportScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                upcomingSocialChannels.forEach { channel ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                socialChannels.forEach { channel ->
+                    val isActive = channel.url.isNotBlank()
+                    val rowContent: @Composable () -> Unit = {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -233,13 +227,23 @@ fun SupportScreen(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surface),
+                                    .background(
+                                        if (isActive) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = channel.icon,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (isActive) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -255,24 +259,71 @@ fun SupportScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "Segera hadir",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
+                            if (isActive) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Buka",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Segera hadir",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
+                    }
+
+                    if (isActive) {
+                        Surface(
+                            onClick = { ExternalLinkOpener.openUrl(context, channel.url) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("support_social_${channel.id}_button"),
+                            content = rowContent
+                        )
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth(),
+                            content = rowContent
+                        )
                     }
                 }
             }
         }
 
-        // App Version & Remote Config / Updater Card
+        // App Version & Update Check Card
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -287,29 +338,24 @@ fun SupportScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SystemUpdate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                        Icon(
+                            imageVector = Icons.Filled.SystemUpdate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column {
+                            Text(
+                                text = "Pembaruan Aplikasi",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            Column {
-                                Text(
-                                    text = "Pembaruan Aplikasi",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Versi terpasang: v${BuildConfig.VERSION_NAME} (Build #${BuildConfig.VERSION_CODE})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "Versi terpasang: v${BuildConfig.VERSION_NAME} (Build #${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 
@@ -366,105 +412,8 @@ fun SupportScreen(
                             }
                         }
                     }
-
-                    // Collapsible remote JSON URL config for creator (Google Drive / GitHub Raw)
-                    TextButton(
-                        onClick = { showAdminConfig = !showAdminConfig },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("toggle_admin_config_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AdminPanelSettings,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Koneksi Kontrol Admin (Google Drive / GitHub)",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Icon(
-                            imageVector = if (showAdminConfig) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = null
-                        )
-                    }
-
-                    AnimatedVisibility(visible = showAdminConfig) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Tempel link publik file config.json dari Google Drive atau GitHub Raw (tanpa perlu login Google untuk penonton). Pelajaran yang terbuka dan notifikasi pembaruan APK otomatis mengikuti isi file tersebut.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedTextField(
-                                value = urlInput,
-                                onValueChange = { urlInput = it },
-                                label = { Text("URL config.json (Drive / GitHub)") },
-                                placeholder = { Text("https://drive.google.com/file/d/.../view") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("admin_config_url_input")
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { showJsonFormatDialog = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.height(48.dp)
-                                ) {
-                                    Icon(Icons.Filled.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Format JSON")
-                                }
-                                Button(
-                                    onClick = { onSaveAndCheckConfigUrl(urlInput) },
-                                    enabled = !isCheckingConfig,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("save_admin_config_button")
-                                ) {
-                                    Text("Simpan & Cek")
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
-    }
-
-    if (showJsonFormatDialog) {
-        AlertDialog(
-            onDismissRequest = { showJsonFormatDialog = false },
-            title = { Text("Contoh Isi config.json") },
-            text = {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = RemoteConfigRepository.sampleConfigJson,
-                        fontFamily = CodeFontFamily,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showJsonFormatDialog = false }) {
-                    Text("Tutup")
-                }
-            }
-        )
     }
 }
