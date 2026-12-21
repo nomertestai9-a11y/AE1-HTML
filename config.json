@@ -1,0 +1,12 @@
+{
+  "maxReleasedLesson": 2,
+  "latestVersionCode": 1,
+  "latestVersionName": "1.0",
+  "releaseNotes": "Rilis awal Belajar HTML 1 bersama Asisten Editor 1.",
+  "apkDownloadUrl": "",
+  "youtubeChannelUrl": "https://www.youtube.com/@AsistenEditor1",
+  "episodeUrls": {
+    "1": "https://youtu.be/PiCqBnX6J2Y",
+    "2": "https://youtu.be/zFF15Sjoeeg"
+  }
+}

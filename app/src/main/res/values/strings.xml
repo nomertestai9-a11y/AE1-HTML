@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">AE1 HTML</string>
+    <string name="intro_skip">Lewati</string>
+    <string name="intro_mute">Bisukan suara intro</string>
+    <string name="intro_unmute">Nyalakan suara intro</string>
+    <string name="intro_loading">Memuat intro…</string>
+    <string name="welcome_badge">BELAJAR HTML 1</string>
+    <string name="welcome_title">Selamat Datang!</string>
+    <string name="welcome_subtitle">Bersama Asisten Editor 1\nKita belajar HTML dari tingkat dasar.</string>
+    <string name="welcome_description">Mulai pelan-pelan dari nol sampai paham cara kerja browser, lengkap dengan preview langsung dan koreksi kode otomatis.</string>
+    <string name="welcome_feature_lessons">100 Materi</string>
+    <string name="welcome_feature_lessons_sub">Bertahap</string>
+    <string name="welcome_feature_preview">Live Preview</string>
+    <string name="welcome_feature_preview_sub">Langsung</string>
+    <string name="welcome_feature_check">Cek Kode</string>
+    <string name="welcome_feature_check_sub">Otomatis</string>
+    <string name="welcome_start_button">Mulai</string>
+    <string name="welcome_replay_intro">Putar Ulang Intro</string>
+    <string name="welcome_logo_desc">Logo Asisten Editor 1</string>
+</resources>
+

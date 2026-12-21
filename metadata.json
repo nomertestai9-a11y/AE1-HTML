@@ -1,0 +1,6 @@
+{
+  "name": "AE1 HTML",
+  "description": "Belajar HTML interaktif dengan live preview, pemeriksa kesalahan kode otomatis, dan panduan cara kerja browser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
