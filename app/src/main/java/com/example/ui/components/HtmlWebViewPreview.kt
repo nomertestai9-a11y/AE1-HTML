@@ -1,11 +1,13 @@
 package com.example.ui.components
 
 import android.annotation.SuppressLint
+import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.engine.HtmlAnalysisResult
 import com.example.ui.theme.CodeFontFamily
+import kotlinx.coroutines.delay
 
 enum class PreviewPaneMode {
     BROWSER,
@@ -61,11 +67,23 @@ fun HtmlWebViewPreview(
 ) {
     var mode by remember { mutableStateOf(PreviewPaneMode.BROWSER) }
     var refreshNonce by remember { mutableIntStateOf(0) }
+    var webViewGeneration by remember { mutableIntStateOf(0) }
+    var rendererCrashedCount by remember { mutableIntStateOf(0) }
+    var showFallbackNotice by remember { mutableStateOf(false) }
     var lastClickedLink by remember { mutableStateOf<String?>(null) }
+    var debouncedHtml by remember { mutableStateOf(htmlCode) }
 
-    val pageTitle = remember(htmlCode) {
+    // Debounce live typing so rapid keystrokes don't thrash the Chromium renderer process
+    LaunchedEffect(htmlCode) {
+        if (htmlCode != debouncedHtml) {
+            delay(250L)
+            debouncedHtml = htmlCode
+        }
+    }
+
+    val pageTitle = remember(debouncedHtml) {
         val match = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-            .find(htmlCode)
+            .find(debouncedHtml)
         match?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() } ?: "preview.html"
     }
 
@@ -161,7 +179,15 @@ fun HtmlWebViewPreview(
                         )
                     }
                     IconButton(
-                        onClick = { refreshNonce++ },
+                        onClick = {
+                            debouncedHtml = htmlCode
+                            refreshNonce++
+                            if (showFallbackNotice) {
+                                showFallbackNotice = false
+                                rendererCrashedCount = 0
+                                webViewGeneration++
+                            }
+                        },
                         modifier = Modifier
                             .size(36.dp)
                             .testTag("refresh_preview_button")
@@ -190,44 +216,101 @@ fun HtmlWebViewPreview(
             }
 
             if (mode == PreviewPaneMode.BROWSER) {
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .background(Color.White)
-                        .testTag("html_webview_preview"),
-                    factory = { context ->
-                        WebView(context).apply {
-                            settings.javaScriptEnabled = true
-                            settings.allowFileAccess = false
-                            settings.allowContentAccess = false
-                            settings.domStorageEnabled = false
-                            settings.loadsImagesAutomatically = true
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView?,
-                                    request: WebResourceRequest?
-                                ): Boolean {
-                                    lastClickedLink = request?.url?.toString()
-                                    return true
+                if (showFallbackNotice) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Preview browser sempat dihentikan sistem. Tekan tombol di bawah untuk memuat ulang.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = {
+                                    showFallbackNotice = false
+                                    rendererCrashedCount = 0
+                                    debouncedHtml = htmlCode
+                                    webViewGeneration++
                                 }
+                            ) {
+                                Text("Muat Ulang Preview")
                             }
                         }
-                    },
-                    update = { webView ->
-                        val tagKey = "$htmlCode#$refreshNonce"
-                        if (webView.tag != tagKey) {
-                            webView.tag = tagKey
-                            webView.loadDataWithBaseURL(
-                                "https://kodinghtml.local/",
-                                htmlCode,
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
-                        }
                     }
-                )
+                } else {
+                    key(webViewGeneration) {
+                        AndroidView(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .background(Color.White)
+                                .testTag("html_webview_preview"),
+                            factory = { context ->
+                                WebView(context).apply {
+                                    layoutParams = ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
+                                    settings.javaScriptEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    settings.domStorageEnabled = false
+                                    settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                                    settings.loadsImagesAutomatically = true
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: WebView?,
+                                            request: WebResourceRequest?
+                                        ): Boolean {
+                                            lastClickedLink = request?.url?.toString()
+                                            return true
+                                        }
+
+                                        override fun onRenderProcessGone(
+                                            view: WebView?,
+                                            detail: RenderProcessGoneDetail?
+                                        ): Boolean {
+                                            destroyWebViewSafely(view)
+                                            rendererCrashedCount += 1
+                                            if (rendererCrashedCount <= 2) {
+                                                // Recreate a fresh WebView cleanly without crashing the app
+                                                webViewGeneration += 1
+                                            } else {
+                                                // Avoid infinite restart loops if system is critically low on RAM
+                                                showFallbackNotice = true
+                                            }
+                                            return true
+                                        }
+                                    }
+                                }
+                            },
+                            update = { webView ->
+                                val tagKey = "$debouncedHtml#$refreshNonce"
+                                if (webView.tag != tagKey) {
+                                    webView.tag = tagKey
+                                    webView.loadDataWithBaseURL(
+                                        "https://kodinghtml.local/",
+                                        debouncedHtml,
+                                        "text/html",
+                                        "UTF-8",
+                                        null
+                                    )
+                                }
+                            },
+                            onRelease = { webView ->
+                                destroyWebViewSafely(webView)
+                            }
+                        )
+                    }
+                }
             } else {
                 DomTreeView(
                     nodes = analysisResult.domRoots,
@@ -237,5 +320,16 @@ fun HtmlWebViewPreview(
                 )
             }
         }
+    }
+}
+
+private fun destroyWebViewSafely(webView: WebView?) {
+    if (webView == null) return
+    runCatching {
+        webView.stopLoading()
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.clearHistory()
+        webView.removeAllViews()
+        webView.destroy()
     }
 }

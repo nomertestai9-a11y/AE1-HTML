@@ -3,10 +3,13 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +35,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OndemandVideo
@@ -39,6 +44,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -59,27 +65,38 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
 import com.example.R
 import com.example.data.HtmlLesson
 import com.example.data.LearningContent
 import com.example.data.RemoteAppConfig
+import com.example.data.event.DEFAULT_HOME_TICKER_MESSAGES
+import com.example.data.event.EventConfig
+import com.example.data.event.EventScheduleStatus
+import com.example.data.event.formatCountdownMillis
 import com.example.engine.HtmlAnalysisResult
 import com.example.engine.HtmlIssue
 import com.example.ui.LessonCheckFeedback
@@ -87,11 +104,16 @@ import com.example.ui.components.DiagnosticsList
 import com.example.ui.components.ExternalLinkOpener
 import com.example.ui.components.HtmlCodeEditor
 import com.example.ui.components.HtmlWebViewPreview
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LearnScreen(
     completedLessonIds: Set<String>,
     onSelectLesson: (String) -> Unit,
+    onOpenEventRoom: () -> Unit = {},
+    publicEventConfig: EventConfig? = null,
+    tickerMessages: List<String> = DEFAULT_HOME_TICKER_MESSAGES,
     maxReleasedLesson: Int = RemoteAppConfig.DEFAULT_MAX_RELEASED_LESSON,
     youtubeChannelUrl: String = RemoteAppConfig.DEFAULT_YOUTUBE_CHANNEL_URL,
     modifier: Modifier = Modifier
@@ -99,8 +121,6 @@ fun LearnScreen(
     val context = LocalContext.current
     val lessons = LearningContent.lessons
     val chapters = LearningContent.chapters
-    val completedCount = lessons.count { it.id in completedLessonIds }
-    val progress = if (lessons.isNotEmpty()) completedCount.toFloat() / lessons.size else 0f
     val frontierLesson = remember(completedLessonIds, maxReleasedLesson) {
         lessons.firstOrNull {
             it.id !in completedLessonIds &&
@@ -109,9 +129,47 @@ fun LearnScreen(
         } ?: lessons.lastOrNull { it.number <= maxReleasedLesson } ?: lessons.first()
     }
 
+    val haptics = LocalHapticFeedback.current
+    val headerInteraction = remember { MutableInteractionSource() }
+    var adminTapCount by remember { mutableIntStateOf(0) }
     var selectedChapter by remember { mutableStateOf<Int?>(null) }
     var lockedNoticeLessonNumber by remember { mutableStateOf<Int?>(null) }
     var unreleasedDialogLessonNumber by remember { mutableStateOf<Int?>(null) }
+    var lockedEventDialogMessage by remember { mutableStateOf<String?>(null) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(adminTapCount) {
+        if (adminTapCount > 0) {
+            val timeoutMs = if (adminTapCount >= 7) 8_000L else 4_000L
+            delay(timeoutMs)
+            adminTapCount = 0
+        }
+    }
+
+    LaunchedEffect(publicEventConfig?.id, publicEventConfig?.published) {
+        if (publicEventConfig?.published == true) {
+            while (true) {
+                nowMillis = System.currentTimeMillis()
+                delay(1000L)
+            }
+        }
+    }
+
+    val effectiveEventStatus = remember(publicEventConfig, nowMillis) {
+        val cfg = publicEventConfig
+        if (cfg == null || !cfg.published) {
+            null
+        } else {
+            when {
+                cfg.scheduleStatus == EventScheduleStatus.CLOSED -> EventScheduleStatus.CLOSED
+                cfg.scheduleStatus == EventScheduleStatus.OPEN && nowMillis <= cfg.closesAtEpochMillis -> EventScheduleStatus.OPEN
+                cfg.scheduleStatus == EventScheduleStatus.OPEN && nowMillis > cfg.closesAtEpochMillis -> EventScheduleStatus.CLOSED
+                nowMillis >= cfg.opensAtEpochMillis && nowMillis <= cfg.closesAtEpochMillis -> EventScheduleStatus.OPEN
+                nowMillis > cfg.closesAtEpochMillis -> EventScheduleStatus.CLOSED
+                else -> EventScheduleStatus.UPCOMING
+            }
+        }
+    }
 
     val visibleLessons = remember(selectedChapter, lessons) {
         if (selectedChapter == null) lessons else lessons.filter { it.chapter == selectedChapter }
@@ -176,76 +234,191 @@ fun LearnScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_hero_html_studio),
-                            contentDescription = "Ilustrasi belajar HTML interaktif",
-                            contentScale = ContentScale.Crop,
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(135.dp)
-                        )
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "100 Tantangan HTML Terarah",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Selesaikan secara berurutan dari #1 hingga #100. Setiap pelajaran yang lulus otomatis membuka level berikutnya!",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Progres Kurikulum",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                                        )
+                                    )
                                 )
-                                Text(
-                                    text = "$completedCount / ${lessons.size} Selesai",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(99.dp))
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    lockedNoticeLessonNumber = null
-                                    onSelectLesson(frontierLesson.id)
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("continue_frontier_lesson_button")
-                            ) {
-                                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = when {
-                                        completedCount == lessons.size -> "Ulangi Proyek Akhir #100"
-                                        frontierLesson.id in completedLessonIds && maxReleasedLesson < lessons.size ->
-                                            "Tunggu Pelajaran #${maxReleasedLesson + 1} di YouTube"
-                                        else -> "Lanjutkan Pelajaran #${frontierLesson.number}: ${frontierLesson.title}"
+                                .combinedClickable(
+                                    interactionSource = headerInteraction,
+                                    indication = null,
+                                    onClick = {
+                                        if (adminTapCount < 7) {
+                                            adminTapCount += 1
+                                        }
                                     },
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    onLongClick = {
+                                        if (adminTapCount >= 7) {
+                                            adminTapCount = 0
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onOpenEventRoom()
+                                        }
+                                    }
                                 )
+                                .padding(horizontal = 18.dp, vertical = 18.dp)
+                                .testTag("home_hero_header")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Code,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Belajar HTML Pemula",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Text(
+                                        text = "Bersama Asisten Editor 1",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
+                        }
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            TypewriterTickerText(
+                                messages = tickerMessages,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Event Ujian Berhadiah Entry Card (Locked until event day; live countdown visible without login)
+            item {
+                val cfg = publicEventConfig
+                val isEventOpen = effectiveEventStatus == EventScheduleStatus.OPEN
+                val isEventUpcoming = effectiveEventStatus == EventScheduleStatus.UPCOMING && cfg != null
+                val isEventClosed = effectiveEventStatus == EventScheduleStatus.CLOSED && cfg != null
+
+                val cardContainer = when {
+                    isEventOpen -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                    isEventUpcoming -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f)
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
+                }
+                val cardBorder = when {
+                    isEventOpen -> MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                    isEventUpcoming -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+                    else -> MaterialTheme.colorScheme.outlineVariant
+                }
+                val contentTint = when {
+                    isEventOpen -> MaterialTheme.colorScheme.onPrimaryContainer
+                    isEventUpcoming -> MaterialTheme.colorScheme.onTertiaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val badgeBg = when {
+                    isEventOpen -> MaterialTheme.colorScheme.primary
+                    isEventUpcoming -> MaterialTheme.colorScheme.tertiary
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                }
+                val badgeIconTint = when {
+                    isEventOpen -> MaterialTheme.colorScheme.onPrimary
+                    isEventUpcoming -> MaterialTheme.colorScheme.onTertiary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+                val cardTitle = when {
+                    isEventOpen -> "Uji Skill • Dibuka!"
+                    isEventUpcoming -> "Uji Skill • ${formatCountdownMillis(cfg.opensAtEpochMillis - nowMillis)}"
+                    isEventClosed -> "Uji Skill • Selesai"
+                    else -> "Uji Skill HTML"
+                }
+                val cardSubtitle = when {
+                    isEventOpen && cfg != null -> "Sisa ${formatCountdownMillis(cfg.closesAtEpochMillis - nowMillis)} • ${cfg.prizeText}"
+                    isEventUpcoming -> "${cfg.examRangeLabel} • ${cfg.prizeText}"
+                    isEventClosed -> "Lihat peringkat pemenang"
+                    else -> "Belum ada jadwal"
+                }
+
+                Card(
+                    onClick = {
+                        when {
+                            isEventOpen || isEventClosed -> onOpenEventRoom()
+                            isEventUpcoming -> {
+                                lockedEventDialogMessage =
+                                    "Uji Skill (${cfg.examRangeLabel}) dibuka dalam ${formatCountdownMillis(cfg.opensAtEpochMillis - nowMillis)}. Login Google aktif saat waktu dimulai."
+                            }
+                            else -> {
+                                lockedEventDialogMessage =
+                                    "Belum ada jadwal Uji Skill saat ini. Pantau infonya di YouTube Asisten Editor 1."
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardContainer),
+                    border = BorderStroke(1.dp, cardBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_event_room_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(badgeBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    isEventOpen || isEventClosed -> Icons.Filled.EmojiEvents
+                                    isEventUpcoming -> Icons.Filled.Timer
+                                    else -> Icons.Filled.Lock
+                                },
+                                contentDescription = cardTitle,
+                                tint = badgeIconTint,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = cardTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = contentTint
+                            )
+                            Text(
+                                text = cardSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = contentTint.copy(alpha = 0.86f)
+                            )
+                        }
+                        if (isEventOpen || isEventClosed) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = "Masuk Room Event",
+                                tint = contentTint.copy(alpha = 0.82f),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -470,6 +643,102 @@ fun LearnScreen(
                 }
             }
         )
+    }
+
+    lockedEventDialogMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { lockedEventDialogMessage = null },
+            shape = RoundedCornerShape(24.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(30.dp)
+                )
+            },
+            title = { Text("Uji Skill Terkunci") },
+            text = {
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { lockedEventDialogMessage = null },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Mengerti")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TypewriterTickerText(
+    messages: List<String>,
+    modifier: Modifier = Modifier
+) {
+    val safeMessages = remember(messages) {
+        messages.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { DEFAULT_HOME_TICKER_MESSAGES }
+    }
+    var currentIndex by remember(safeMessages) { mutableIntStateOf(0) }
+    var visibleChars by remember(safeMessages) { mutableIntStateOf(0) }
+    var showCursor by remember { mutableStateOf(true) }
+
+    val activeMessage = safeMessages[currentIndex % safeMessages.size]
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(500L)
+            showCursor = !showCursor
+        }
+    }
+
+    LaunchedEffect(safeMessages, currentIndex) {
+        val target = safeMessages[currentIndex % safeMessages.size]
+        visibleChars = 0
+        val charDelayMs = 52L
+        for (i in 1..target.length) {
+            visibleChars = i
+            delay(charDelayMs)
+        }
+        val elapsedTyping = target.length * charDelayMs
+        val remainingHold = (20_000L - elapsedTyping).coerceAtLeast(4_000L)
+        delay(remainingHold)
+        currentIndex = (currentIndex + 1) % safeMessages.size
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        modifier = modifier.heightIn(min = 68.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = activeMessage.take(visibleChars) + if (showCursor) " |" else "",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            if (safeMessages.size > 1) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "${(currentIndex % safeMessages.size) + 1}/${safeMessages.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            }
+        }
     }
 }
 

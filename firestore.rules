@@ -1,0 +1,204 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.get('email_verified', false) == true &&
+         request.auth.token.get('email', '') == 'nomertestai9@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEventConfig(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.prizeText is string && data.prizeText.size() >= 1 && data.prizeText.size() <= 60 &&
+             data.winnerCount is int && data.winnerCount >= 1 && data.winnerCount <= 100 &&
+             data.status is string && data.status in ['UPCOMING', 'OPEN', 'CLOSED'] &&
+             data.published is bool &&
+             data.opensAtEpochMillis is int && data.opensAtEpochMillis >= 0 &&
+             data.closesAtEpochMillis is int && data.closesAtEpochMillis >= data.opensAtEpochMillis &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+             data.chapterStart is int && data.chapterStart >= 1 && data.chapterStart <= 10 &&
+             data.chapterEnd is int && data.chapterEnd >= data.chapterStart && data.chapterEnd <= 10 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubmission(data, eventId, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.eventId is string && data.eventId == eventId &&
+             data.displayName is string && data.displayName.size() >= 3 && data.displayName.size() <= 60 &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             data.fixedCount is int && data.fixedCount >= 0 && data.fixedCount <= 20 &&
+             data.totalBugs is int && data.totalBugs == 20 &&
+             data.score == data.fixedCount * 5 &&
+             data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 86400 &&
+             data.status is string && data.status in ['ACTIVE', 'DISQUALIFIED'] &&
+             (!('disqualifiedReason' in data) || (data.disqualifiedReason is string && data.disqualifiedReason.size() <= 200)) &&
+             data.submittedAt is timestamp && data.submittedAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidContact(data, eventId, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.eventId is string && data.eventId == eventId &&
+             data.fullName is string && data.fullName.size() >= 3 && data.fullName.size() <= 60 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() >= 8 && data.whatsappNumber.size() <= 20 &&
+             data.whatsappNumber.matches('^[+0-9][0-9\\s\\-]{7,19}$') &&
+             (!('accountEmail' in data) || (data.accountEmail is string && data.accountEmail.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidHomeBanner(data) {
+      return data.messages is list &&
+             data.messages.size() <= 5 &&
+             (data.messages.size() < 1 || (data.messages[0] is string && data.messages[0].size() <= 180)) &&
+             (data.messages.size() < 2 || (data.messages[1] is string && data.messages[1].size() <= 180)) &&
+             (data.messages.size() < 3 || (data.messages[2] is string && data.messages[2].size() <= 180)) &&
+             (data.messages.size() < 4 || (data.messages[3] is string && data.messages[3].size() <= 180)) &&
+             (data.messages.size() < 5 || (data.messages[4] is string && data.messages[4].size() <= 180)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Event config: published schedule readable on Beranda without login; drafts & all writes admin-only
+    match /event_configs/{eventId} {
+      allow get: if isValidId(eventId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll([
+                         'title', 'description', 'prizeText', 'winnerCount', 'status',
+                         'published', 'opensAtEpochMillis', 'closesAtEpochMillis',
+                         'durationMinutes', 'chapterStart', 'chapterEnd', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'description', 'prizeText', 'winnerCount', 'status',
+                         'published', 'opensAtEpochMillis', 'closesAtEpochMillis',
+                         'durationMinutes', 'chapterStart', 'chapterEnd', 'updatedAt'
+                       ]) &&
+                       isValidEventConfig(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isAdmin() &&
+                       isValidEventConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'description', 'prizeText', 'winnerCount', 'status',
+                         'published', 'opensAtEpochMillis', 'closesAtEpochMillis',
+                         'durationMinutes', 'chapterStart', 'chapterEnd', 'updatedAt'
+                       ]);
+      allow delete: if isSignedIn() && isValidId(eventId) && isAdmin();
+    }
+
+    // Public non-PII rotating typewriter messages shown on Beranda; writable only by admin
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'home_banner';
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(settingId) &&
+                       settingId == 'home_banner' &&
+                       isAdmin() &&
+                       incoming().keys().hasAll(['messages', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['messages', 'updatedAt']) &&
+                       isValidHomeBanner(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(settingId) &&
+                       settingId == 'home_banner' &&
+                       isAdmin() &&
+                       isValidHomeBanner(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(settingId) && settingId == 'home_banner' && isAdmin();
+    }
+
+    // Event submissions (no PII): one submission per UID per event; admin can disqualify/restore
+    match /events/{eventId}/submissions/{userId} {
+      allow get: if isSignedIn() && isValidId(eventId) && isValidId(userId) &&
+                    (request.auth.uid == userId || existing().status == 'ACTIVE' || isAdmin());
+      allow list: if isSignedIn() &&
+                     (isAdmin() || (existing().eventId == eventId && existing().status == 'ACTIVE'));
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'eventId', 'displayName', 'score', 'fixedCount',
+                         'totalBugs', 'durationSeconds', 'status', 'submittedAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'eventId', 'displayName', 'score', 'fixedCount',
+                         'totalBugs', 'durationSeconds', 'status', 'submittedAt', 'updatedAt'
+                       ]) &&
+                       incoming().status == 'ACTIVE' &&
+                       isValidSubmission(incoming(), eventId, userId) &&
+                       existsAfter(/databases/$(database)/documents/events/$(eventId)/contacts/$(userId));
+
+      // Terminal for participants; only verified admin can moderate status / disqualifiedReason
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidId(userId) &&
+                       isValidSubmission(incoming(), eventId, userId) &&
+                       isAdmin() &&
+                       incoming().userId == existing().userId &&
+                       incoming().eventId == existing().eventId &&
+                       incoming().displayName == existing().displayName &&
+                       incoming().score == existing().score &&
+                       incoming().fixedCount == existing().fixedCount &&
+                       incoming().totalBugs == existing().totalBugs &&
+                       incoming().durationSeconds == existing().durationSeconds &&
+                       incoming().submittedAt == existing().submittedAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'disqualifiedReason', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(eventId) && isValidId(userId) && isAdmin();
+    }
+
+    // Split PII collection: WhatsApp & account email isolated to owner and admin only
+    match /events/{eventId}/contacts/{userId} {
+      allow get: if isSignedIn() && isValidId(eventId) && isValidId(userId) &&
+                    (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'eventId', 'fullName', 'whatsappNumber', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'eventId', 'fullName', 'whatsappNumber', 'accountEmail', 'createdAt'
+                       ]) &&
+                       isValidContact(incoming(), eventId, userId);
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(eventId) && isValidId(userId) && isAdmin();
+    }
+
+    // Trusted admin UID records (read-only for self, managed exclusively outside client SDKs)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

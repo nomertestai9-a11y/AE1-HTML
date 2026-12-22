@@ -1,7 +1,9 @@
 package com.example
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -61,6 +63,7 @@ import androidx.navigation.navArgument
 import com.example.data.LearningContent
 import com.example.ui.MainViewModel
 import com.example.ui.components.UpdateAvailableDialog
+import com.example.ui.event.EventRoomRoute
 import com.example.ui.screens.HowItWorksScreen
 import com.example.ui.screens.IntroVideoScreen
 import com.example.ui.screens.LearnScreen
@@ -85,6 +88,7 @@ private const val ROUTE_HOW_IT_WORKS = "how_it_works"
 private const val ROUTE_PITFALLS = "pitfalls"
 private const val ROUTE_STUDY = "study"
 private const val ROUTE_SUPPORT = "support"
+private const val ROUTE_EVENT_ROOM = "event_room"
 
 private data class TopDestination(
     val route: String,
@@ -123,7 +127,10 @@ private val topDestinations = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         setContent {
             KodingHtmlTheme {
                 var entryStage by rememberSaveable { mutableStateOf(EntryStage.INTRO_VIDEO) }
@@ -167,7 +174,8 @@ fun KodingHtmlApp(
     val currentRoute = currentDestination?.route
     val isInSubScreen = currentRoute == ROUTE_LESSON_DETAIL ||
         currentRoute == ROUTE_HOW_IT_WORKS ||
-        currentRoute == ROUTE_PITFALLS
+        currentRoute == ROUTE_PITFALLS ||
+        currentRoute == ROUTE_EVENT_ROOM
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -184,6 +192,8 @@ fun KodingHtmlApp(
     val playgroundAnalysis by viewModel.playgroundAnalysis.collectAsStateWithLifecycle()
     val playgroundBanner by viewModel.playgroundBanner.collectAsStateWithLifecycle()
     val completedLessonIds by viewModel.completedLessonIds.collectAsStateWithLifecycle()
+    val publicEventConfig by viewModel.publicEventConfig.collectAsStateWithLifecycle()
+    val homeTickerMessages by viewModel.homeTickerMessages.collectAsStateWithLifecycle()
 
     val remoteConfig by viewModel.remoteConfig.collectAsStateWithLifecycle()
     val isCheckingConfig by viewModel.isCheckingConfig.collectAsStateWithLifecycle()
@@ -278,10 +288,21 @@ fun KodingHtmlApp(
                             completedLessonIds = completedLessonIds,
                             maxReleasedLesson = remoteConfig.maxReleasedLesson,
                             youtubeChannelUrl = remoteConfig.youtubeChannelUrl,
+                            publicEventConfig = publicEventConfig,
+                            tickerMessages = homeTickerMessages,
                             onSelectLesson = { lessonId ->
                                 viewModel.openLesson(lessonId)
                                 navController.navigate("lesson/$lessonId")
+                            },
+                            onOpenEventRoom = {
+                                navController.navigate(ROUTE_EVENT_ROOM)
                             }
+                        )
+                    }
+
+                    composable(ROUTE_EVENT_ROOM) {
+                        EventRoomRoute(
+                            onBack = { navController.popBackStack() }
                         )
                     }
 

@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "EventConfig": {
+      "title": "EventConfig",
+      "description": "Configuration for a scheduled chapter prize exam event managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display title of the exam event."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short rules and summary shown in the event room."
+        },
+        "prizeText": {
+          "type": "string",
+          "description": "Formatted prize pool text shown to participants."
+        },
+        "winnerCount": {
+          "type": "integer",
+          "description": "Number of winners eligible for prizes."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["UPCOMING", "OPEN", "CLOSED"],
+          "description": "Current schedule state of the event."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the event config is visible to signed-in participants."
+        },
+        "opensAtEpochMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds when the exam opens."
+        },
+        "closesAtEpochMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds when the exam closes."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Recommended exam time window in minutes."
+        },
+        "chapterStart": {
+          "type": "integer",
+          "description": "Starting chapter number covered by the exam (1-10)."
+        },
+        "chapterEnd": {
+          "type": "integer",
+          "description": "Ending chapter number covered by the exam (chapterStart-10)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "prizeText",
+        "winnerCount",
+        "status",
+        "published",
+        "opensAtEpochMillis",
+        "closesAtEpochMillis",
+        "durationMinutes",
+        "chapterStart",
+        "chapterEnd",
+        "updatedAt"
+      ]
+    },
+    "EventSubmission": {
+      "title": "EventSubmission",
+      "description": "Public leaderboard record for a participant's single exam attempt (no PII such as phone or email).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "eventId": {
+          "type": "string",
+          "description": "Identifier of the exam event."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Participant full name shown on the leaderboard."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Total score from 0 to 100."
+        },
+        "fixedCount": {
+          "type": "integer",
+          "description": "Number of fixed HTML bugs from 0 to 20."
+        },
+        "totalBugs": {
+          "type": "integer",
+          "description": "Total number of HTML bugs in the exam (20)."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Elapsed exam time in seconds used as tie-breaker."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "DISQUALIFIED"],
+          "description": "Moderation status controlled exclusively by admins."
+        },
+        "disqualifiedReason": {
+          "type": "string",
+          "description": "Optional reason written by admin when disqualifying an entry."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable submission server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "eventId",
+        "displayName",
+        "score",
+        "fixedCount",
+        "totalBugs",
+        "durationSeconds",
+        "status",
+        "submittedAt",
+        "updatedAt"
+      ]
+    },
+    "EventContact": {
+      "title": "EventContact",
+      "description": "Private split PII contact record accessible only by the owner and verified admins.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "eventId": {
+          "type": "string",
+          "description": "Identifier of the exam event."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Participant full name matching bank account when claiming prize."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "description": "WhatsApp number used by admin to contact winners privately."
+        },
+        "accountEmail": {
+          "type": "string",
+          "description": "Verified Google account email used for duplicate/fraud review by admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "eventId",
+        "fullName",
+        "whatsappNumber",
+        "createdAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin UID allowlist document managed outside client SDKs.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this admin UID is active."
+        }
+      },
+      "required": ["enabled"]
+    },
+    "HomeBanner": {
+      "title": "HomeBanner",
+      "description": "Public non-PII rotating typewriter messages displayed on the Belajar home header (max 5 sentences).",
+      "type": "object",
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Up to 5 short announcement or motivational sentences (max 180 chars each)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["messages", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/event_configs/{eventId}": {
+      "schema": { "$ref": "#/entities/EventConfig" },
+      "description": "Event schedule, prize pool, chapter range, and status documents. Published configs are publicly readable on Beranda for live countdown without login; drafts and all writes are admin-only."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/HomeBanner" },
+      "description": "Public non-PII app banner settings (home_banner doc only) readable without login and writable only by admins."
+    },
+    "/events/{eventId}/submissions/{userId}": {
+      "schema": { "$ref": "#/entities/EventSubmission" },
+      "description": "Single-attempt exam scores without PII. Active entries are listable by signed-in participants; disqualified entries and moderation updates are admin-only."
+    },
+    "/events/{eventId}/contacts/{userId}": {
+      "schema": { "$ref": "#/entities/EventContact" },
+      "description": "Split PII contact info (WhatsApp number, account email) isolated to document owner and admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role documents readable only by the matching user UID and never writable from client SDKs."
+    }
+  }
+}

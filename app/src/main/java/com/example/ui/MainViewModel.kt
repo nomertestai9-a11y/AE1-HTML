@@ -14,6 +14,9 @@ import com.example.data.ProgressRepository
 import com.example.data.RemoteAppConfig
 import com.example.data.RemoteConfigRepository
 import com.example.data.UpdateDownloadState
+import com.example.data.event.DEFAULT_HOME_TICKER_MESSAGES
+import com.example.data.event.EventConfig
+import com.example.data.event.EventRepository
 import com.example.engine.HtmlAnalysisResult
 import com.example.engine.HtmlAnalyzer
 import com.example.engine.HtmlIssue
@@ -41,6 +44,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
     private val repository = ProgressRepository(appContext)
     private val remoteConfigRepository = RemoteConfigRepository(appContext)
+    private val eventRepository = EventRepository(appContext)
+
+    val publicEventConfig: StateFlow<EventConfig?> = eventRepository.observePublicEventConfig()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val homeTickerMessages: StateFlow<List<String>> = eventRepository.observeHomeBanner()
+        .map { it.effectiveMessages() }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            DEFAULT_HOME_TICKER_MESSAGES
+        )
 
     val completedLessonIds: StateFlow<Set<String>> = repository.completedLessonIds
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
