@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1354,7 +1356,12 @@ private fun AdminTabContent(
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             EventScheduleStatus.entries.forEach { opt ->
                                 FilterChip(
                                     selected = status == opt,
@@ -1366,7 +1373,7 @@ private fun AdminTabContent(
                                             closesAt = now + currentOpenDurationMillis()
                                         }
                                     },
-                                    label = { Text(opt.label) }
+                                    label = { Text(opt.label, maxLines = 1, softWrap = false) }
                                 )
                             }
                         }
