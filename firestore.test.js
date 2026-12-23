@@ -174,7 +174,21 @@ test("Home banner: admin-only writes with strict 5-item & 180-char caps", async 
   await assertSucceeds(
     ref(adminDb).update({
       messages: [],
+      themeMode: "new_year",
       updatedAt: new Date(Date.now() - 200),
+    })
+  );
+  // Switching back to default theme succeeds, invalid theme rejected
+  await assertSucceeds(
+    ref(adminDb).update({
+      themeMode: "default",
+      updatedAt: new Date(Date.now() - 150),
+    })
+  );
+  await assertFails(
+    ref(adminDb).update({
+      themeMode: "halloween",
+      updatedAt: new Date(Date.now() - 100),
     })
   );
 });

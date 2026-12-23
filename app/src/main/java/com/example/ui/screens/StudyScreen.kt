@@ -56,6 +56,7 @@ import com.example.R
 import com.example.data.LearningContent
 import com.example.data.RemoteAppConfig
 import com.example.ui.components.ExternalLinkOpener
+import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.BrandCardBorder
 import com.example.ui.theme.BrandCardSurface
 import com.example.ui.theme.BrandCyanGlow
@@ -65,6 +66,15 @@ import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.BrandOrangeGlow
 import com.example.ui.theme.BrandTextPrimary
 import com.example.ui.theme.BrandTextSecondary
+import com.example.ui.theme.LocalAppThemeStyle
+import com.example.ui.theme.NewYearCardBorder
+import com.example.ui.theme.NewYearCardSurface
+import com.example.ui.theme.NewYearCyanSecondary
+import com.example.ui.theme.NewYearGoldContainer
+import com.example.ui.theme.NewYearGoldPrimary
+import com.example.ui.theme.NewYearHeroMid
+import com.example.ui.theme.NewYearHeroTop
+import com.example.ui.theme.NewYearOnGold
 
 private data class StudyVideoItem(
     val episodeNumber: Int,
@@ -107,9 +117,23 @@ fun StudyScreen(
     ) {
         // Branded Channel Hero Card
         item {
+            val isNewYear = LocalAppThemeStyle.current == AppThemeStyle.NEW_YEAR
+            val heroBgTop = if (isNewYear) NewYearHeroTop else BrandNavyDeep
+            val heroBgMid = if (isNewYear) NewYearHeroMid else BrandNavy
+            val heroBgBottom = if (isNewYear) NewYearCardSurface else BrandCardSurface
+            val heroBorder = if (isNewYear) NewYearCardBorder else BrandCardBorder
+            val heroAccentA = if (isNewYear) NewYearGoldPrimary else BrandOrangeGlow
+            val heroAccentB = if (isNewYear) NewYearCyanSecondary else BrandCyanGlow
+            val badgeBg = if (isNewYear) NewYearGoldContainer else BrandCardSurface
+            val badgeBrd = if (isNewYear) NewYearGoldPrimary.copy(alpha = 0.65f) else BrandCardBorder
+            val badgeInk = if (isNewYear) NewYearGoldPrimary else BrandCyanGlow
+            val ctaBg = if (isNewYear) NewYearGoldPrimary else BrandOrange
+            val ctaInk = if (isNewYear) NewYearOnGold else Color.White
+
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = BrandNavy),
+                colors = CardDefaults.cardColors(containerColor = heroBgMid),
+                border = if (isNewYear) BorderStroke(1.dp, NewYearGoldPrimary.copy(alpha = 0.45f)) else null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
@@ -117,7 +141,7 @@ fun StudyScreen(
                         .fillMaxWidth()
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(BrandNavyDeep, BrandNavy, BrandCardSurface)
+                                colors = listOf(heroBgTop, heroBgMid, heroBgBottom)
                             )
                         )
                         .padding(18.dp)
@@ -133,7 +157,7 @@ fun StudyScreen(
                                     .clip(CircleShape)
                                     .border(
                                         width = 2.dp,
-                                        brush = Brush.linearGradient(listOf(BrandOrangeGlow, BrandCyanGlow)),
+                                        brush = Brush.linearGradient(listOf(heroAccentA, heroAccentB)),
                                         shape = CircleShape
                                     )
                                     .padding(3.dp)
@@ -150,14 +174,14 @@ fun StudyScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Surface(
-                                    color = BrandCardSurface,
+                                    color = badgeBg,
                                     shape = CircleShape,
-                                    border = BorderStroke(1.dp, BrandCardBorder)
+                                    border = BorderStroke(1.dp, badgeBrd)
                                 ) {
                                     Text(
-                                        text = "CHANNEL YOUTUBE",
+                                        text = if (isNewYear) "✨ SPESIAL TAHUN BARU • YOUTUBE" else "CHANNEL YOUTUBE",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = BrandCyanGlow,
+                                        color = badgeInk,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
@@ -187,8 +211,8 @@ fun StudyScreen(
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = BrandOrange,
-                                    contentColor = Color.White
+                                    containerColor = ctaBg,
+                                    contentColor = ctaInk
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -208,7 +232,7 @@ fun StudyScreen(
                                 onClick = onRefreshConfig,
                                 enabled = !isCheckingConfig,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, BrandCardBorder),
+                                border = BorderStroke(1.dp, heroBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandTextPrimary),
                                 modifier = Modifier
                                     .height(48.dp)
@@ -217,7 +241,7 @@ fun StudyScreen(
                                 if (isCheckingConfig) {
                                     CircularProgressIndicator(
                                         strokeWidth = 2.dp,
-                                        color = BrandCyanGlow,
+                                        color = heroAccentB,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 } else {

@@ -194,13 +194,18 @@
     },
     "HomeBanner": {
       "title": "HomeBanner",
-      "description": "Public non-PII rotating typewriter messages displayed on the Belajar home header (max 5 sentences).",
+      "description": "Public non-PII rotating typewriter messages and visual theme mode displayed on the app.",
       "type": "object",
       "properties": {
         "messages": {
           "type": "array",
           "items": { "type": "string" },
           "description": "Up to 5 short announcement or motivational sentences (max 180 chars each)."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["default", "new_year"],
+          "description": "Optional app appearance theme ('default' for normal look or 'new_year' for New Year celebration theme)."
         },
         "updatedAt": {
           "type": "string",

@@ -132,7 +132,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         setContent {
-            KodingHtmlTheme {
+            val mainViewModel: MainViewModel = viewModel()
+            val appThemeStyle by mainViewModel.appThemeStyle.collectAsStateWithLifecycle()
+            KodingHtmlTheme(themeStyle = appThemeStyle) {
                 var entryStage by rememberSaveable { mutableStateOf(EntryStage.INTRO_VIDEO) }
                 AnimatedContent(
                     targetState = entryStage,
@@ -155,7 +157,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         EntryStage.MAIN -> {
-                            KodingHtmlApp()
+                            KodingHtmlApp(viewModel = mainViewModel)
                         }
                     }
                 }

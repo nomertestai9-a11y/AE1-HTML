@@ -2,7 +2,14 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -76,7 +83,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -105,6 +115,17 @@ import com.example.ui.components.DiagnosticsList
 import com.example.ui.components.ExternalLinkOpener
 import com.example.ui.components.HtmlCodeEditor
 import com.example.ui.components.HtmlWebViewPreview
+import com.example.ui.theme.AppThemeStyle
+import com.example.ui.theme.LocalAppThemeStyle
+import com.example.ui.theme.NewYearCoralTertiary
+import com.example.ui.theme.NewYearCyanSecondary
+import com.example.ui.theme.NewYearGoldContainer
+import com.example.ui.theme.NewYearGoldPrimary
+import com.example.ui.theme.NewYearHeroMid
+import com.example.ui.theme.NewYearHeroTop
+import com.example.ui.theme.NewYearOnGoldContainer
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -226,10 +247,18 @@ fun LearnScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val isNewYearTheme = LocalAppThemeStyle.current == AppThemeStyle.NEW_YEAR
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isNewYearTheme) {
+                        NewYearGoldPrimary.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -237,12 +266,22 @@ fun LearnScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.primaryContainer,
-                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                                if (isNewYearTheme) {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            NewYearHeroTop,
+                                            NewYearHeroMid,
+                                            NewYearGoldContainer.copy(alpha = 0.85f)
+                                        )
                                     )
-                                )
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                                        )
+                                    )
+                                }
                             )
                             .combinedClickable(
                                 interactionSource = headerInteraction,
@@ -260,12 +299,16 @@ fun LearnScreen(
                                     }
                                 }
                             )
-                            .padding(horizontal = 18.dp, vertical = 18.dp)
                             .testTag("home_hero_header")
                     ) {
+                        if (isNewYearTheme) {
+                            NewYearFireworkOverlay(modifier = Modifier.matchParentSize())
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 18.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -282,12 +325,30 @@ fun LearnScreen(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                if (isNewYearTheme) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = NewYearGoldContainer.copy(alpha = 0.88f),
+                                        border = BorderStroke(1.dp, NewYearGoldPrimary.copy(alpha = 0.65f))
+                                    ) {
+                                        Text(
+                                            text = "✨ Edisi Spesial Tahun Baru",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = NewYearOnGoldContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = "Belajar HTML Pemula",
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = if (isNewYearTheme) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
                                     text = "Bersama Asisten Editor 1",
@@ -1314,3 +1375,82 @@ fun LessonDetailScreen(
         }
     }
 }
+
+@Composable
+private fun NewYearFireworkOverlay(modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition(label = "new_year_sparkle")
+    val shimmer by infiniteTransition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "new_year_shimmer"
+    )
+    val burstPulse by infiniteTransition.animateFloat(
+        initialValue = 0.78f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "new_year_burst"
+    )
+
+    Canvas(modifier = modifier) {
+        fun drawBurst(centerXRatio: Float, centerYRatio: Float, radiusDp: Float, rays: Int, color: Color, alpha: Float) {
+            val center = Offset(size.width * centerXRatio, size.height * centerYRatio)
+            val maxR = radiusDp.dp.toPx() * burstPulse
+            for (i in 0 until rays) {
+                val angle = (i * (360f / rays)) * (Math.PI / 180.0)
+                val inner = Offset(
+                    center.x + (cos(angle) * maxR * 0.28f).toFloat(),
+                    center.y + (sin(angle) * maxR * 0.28f).toFloat()
+                )
+                val outer = Offset(
+                    center.x + (cos(angle) * maxR).toFloat(),
+                    center.y + (sin(angle) * maxR).toFloat()
+                )
+                drawLine(
+                    color = color.copy(alpha = alpha),
+                    start = inner,
+                    end = outer,
+                    strokeWidth = 1.8.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawCircle(
+                    color = color.copy(alpha = (alpha + 0.12f).coerceAtMost(1f)),
+                    radius = 1.6.dp.toPx(),
+                    center = outer
+                )
+            }
+            drawCircle(
+                color = Color.White.copy(alpha = alpha * 0.85f),
+                radius = 2.2.dp.toPx(),
+                center = center
+            )
+        }
+
+        drawBurst(0.89f, 0.26f, 22f, 10, NewYearGoldPrimary, 0.42f * shimmer)
+        drawBurst(0.74f, 0.72f, 15f, 8, NewYearCyanSecondary, 0.36f * shimmer)
+        drawBurst(0.95f, 0.82f, 12f, 8, NewYearCoralTertiary, 0.34f * shimmer)
+
+        val dots = listOf(
+            Offset(0.18f, 0.16f) to NewYearGoldPrimary,
+            Offset(0.46f, 0.14f) to NewYearCyanSecondary,
+            Offset(0.64f, 0.24f) to Color.White,
+            Offset(0.80f, 0.46f) to NewYearGoldPrimary,
+            Offset(0.58f, 0.85f) to NewYearCyanSecondary
+        )
+        dots.forEachIndexed { idx, (pos, col) ->
+            val r = if (idx % 2 == 0) 2.2.dp.toPx() else 1.5.dp.toPx()
+            drawCircle(
+                color = col.copy(alpha = 0.55f * shimmer),
+                radius = r,
+                center = Offset(size.width * pos.x, size.height * pos.y)
+            )
+        }
+    }
+}
+

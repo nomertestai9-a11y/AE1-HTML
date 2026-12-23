@@ -113,17 +113,22 @@ class EventRepository(private val db: FirebaseFirestore) {
                 emit(HomeBannerConfig())
             }
 
-    suspend fun saveHomeBanner(messages: List<String>): Result<Unit> {
+    suspend fun saveHomeBanner(
+        messages: List<String>,
+        themeMode: String? = null
+    ): Result<Unit> {
         val cleaned = messages
             .map { it.trim().take(MAX_HOME_BANNER_LENGTH) }
             .filter { it.isNotEmpty() }
             .take(MAX_HOME_BANNER_MESSAGES)
+        val safeThemeMode = com.example.ui.theme.AppThemeStyle.fromRaw(themeMode).wireValue
 
         val docPath = "app_settings/$HOME_BANNER_DOC_ID"
         return try {
             requireUserId()
             val payload = mapOf(
                 "messages" to cleaned,
+                "themeMode" to safeThemeMode,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("app_settings").document(HOME_BANNER_DOC_ID).set(payload).await()

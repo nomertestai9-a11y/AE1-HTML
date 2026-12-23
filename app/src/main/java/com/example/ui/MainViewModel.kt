@@ -20,6 +20,7 @@ import com.example.data.event.EventRepository
 import com.example.engine.HtmlAnalysisResult
 import com.example.engine.HtmlAnalyzer
 import com.example.engine.HtmlIssue
+import com.example.ui.theme.AppThemeStyle
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,6 +56,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             DEFAULT_HOME_TICKER_MESSAGES
+        )
+
+    val appThemeStyle: StateFlow<AppThemeStyle> = eventRepository.observeHomeBanner()
+        .map { it.effectiveThemeStyle() }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            AppThemeStyle.ACTIVE_DEFAULT
         )
 
     val completedLessonIds: StateFlow<Set<String>> = repository.completedLessonIds

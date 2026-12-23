@@ -79,6 +79,7 @@ service cloud.firestore {
              (data.messages.size() < 3 || (data.messages[2] is string && data.messages[2].size() <= 180)) &&
              (data.messages.size() < 4 || (data.messages[3] is string && data.messages[3].size() <= 180)) &&
              (data.messages.size() < 5 || (data.messages[4] is string && data.messages[4].size() <= 180)) &&
+             (!('themeMode' in data) || (data.themeMode is string && data.themeMode in ['default', 'new_year'])) &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
@@ -121,14 +122,14 @@ service cloud.firestore {
                        settingId == 'home_banner' &&
                        isAdmin() &&
                        incoming().keys().hasAll(['messages', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['messages', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['messages', 'themeMode', 'updatedAt']) &&
                        isValidHomeBanner(incoming());
       allow update: if isSignedIn() &&
                        isValidId(settingId) &&
                        settingId == 'home_banner' &&
                        isAdmin() &&
                        isValidHomeBanner(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'themeMode', 'updatedAt']);
       allow delete: if isSignedIn() && isValidId(settingId) && settingId == 'home_banner' && isAdmin();
     }
 

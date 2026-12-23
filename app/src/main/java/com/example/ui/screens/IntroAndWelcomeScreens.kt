@@ -83,6 +83,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.BrandCardBorder
 import com.example.ui.theme.BrandCardSurface
 import com.example.ui.theme.BrandCyanGlow
@@ -94,6 +95,17 @@ import com.example.ui.theme.BrandOrangeGlow
 import com.example.ui.theme.BrandTextPrimary
 import com.example.ui.theme.BrandTextSecondary
 import com.example.ui.theme.DisplayFontFamily
+import com.example.ui.theme.LocalAppThemeStyle
+import com.example.ui.theme.NewYearBackgroundDark
+import com.example.ui.theme.NewYearCardBorder
+import com.example.ui.theme.NewYearCardSurface
+import com.example.ui.theme.NewYearCoralTertiary
+import com.example.ui.theme.NewYearCyanSecondary
+import com.example.ui.theme.NewYearGoldContainer
+import com.example.ui.theme.NewYearGoldPrimary
+import com.example.ui.theme.NewYearHeroMid
+import com.example.ui.theme.NewYearHeroTop
+import com.example.ui.theme.NewYearOnGold
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -458,21 +470,32 @@ fun WelcomeScreen(
         label = "welcome_alpha"
     )
 
+    val isNewYear = LocalAppThemeStyle.current == AppThemeStyle.NEW_YEAR
+    val bgTop = if (isNewYear) NewYearBackgroundDark else BrandNavyDeep
+    val bgMid = if (isNewYear) NewYearHeroTop else BrandNavy
+    val bgBottom = if (isNewYear) NewYearHeroMid else BrandNavySoft
+    val cardSurf = if (isNewYear) NewYearCardSurface else BrandCardSurface
+    val cardBrd = if (isNewYear) NewYearCardBorder else BrandCardBorder
+    val primaryGlow = if (isNewYear) NewYearGoldPrimary else BrandOrangeGlow
+    val secondaryGlow = if (isNewYear) NewYearCyanSecondary else BrandCyanGlow
+    val ctaContainer = if (isNewYear) NewYearGoldPrimary else BrandOrange
+    val ctaContent = if (isNewYear) NewYearOnGold else Color.White
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(BrandNavyDeep, BrandNavy, BrandNavySoft)
+                    colors = listOf(bgTop, bgMid, bgBottom)
                 )
             )
     ) {
-        // Subtle ambient glow accents matching the Asisten Editor 1 logo
+        // Subtle ambient glow accents matching the active theme
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        BrandOrangeGlow.copy(alpha = 0.24f),
+                        primaryGlow.copy(alpha = if (isNewYear) 0.28f else 0.24f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.2f, size.height * 0.22f),
@@ -484,7 +507,7 @@ fun WelcomeScreen(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        BrandCyanGlow.copy(alpha = 0.22f),
+                        secondaryGlow.copy(alpha = if (isNewYear) 0.24f else 0.22f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.85f, size.height * 0.36f),
@@ -493,6 +516,23 @@ fun WelcomeScreen(
                 center = Offset(size.width * 0.85f, size.height * 0.36f),
                 radius = size.minDimension * 0.6f
             )
+            if (isNewYear) {
+                val stars = listOf(
+                    Offset(0.14f, 0.12f) to NewYearGoldPrimary,
+                    Offset(0.82f, 0.10f) to NewYearCyanSecondary,
+                    Offset(0.32f, 0.08f) to Color.White,
+                    Offset(0.90f, 0.24f) to NewYearGoldPrimary,
+                    Offset(0.10f, 0.44f) to NewYearCyanSecondary,
+                    Offset(0.75f, 0.56f) to NewYearCoralTertiary,
+                    Offset(0.22f, 0.78f) to NewYearGoldPrimary,
+                    Offset(0.86f, 0.82f) to NewYearCyanSecondary
+                )
+                stars.forEachIndexed { idx, (pos, col) ->
+                    val center = Offset(size.width * pos.x, size.height * pos.y)
+                    val radius = if (idx % 2 == 0) 4.dp.toPx() else 2.8.dp.toPx()
+                    drawCircle(color = col.copy(alpha = 0.75f), radius = radius, center = center)
+                }
+            }
         }
 
         BoxWithConstraints(
@@ -513,8 +553,8 @@ fun WelcomeScreen(
                 // Brand pill badge
                 Surface(
                     shape = CircleShape,
-                    color = BrandCardSurface.copy(alpha = 0.9f),
-                    border = BorderStroke(1.dp, BrandCardBorder)
+                    color = if (isNewYear) NewYearGoldContainer.copy(alpha = 0.92f) else cardSurf.copy(alpha = 0.9f),
+                    border = BorderStroke(1.dp, if (isNewYear) NewYearGoldPrimary.copy(alpha = 0.65f) else cardBrd)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -524,13 +564,13 @@ fun WelcomeScreen(
                         Icon(
                             imageVector = Icons.Filled.Code,
                             contentDescription = null,
-                            tint = BrandCyanGlow,
+                            tint = if (isNewYear) NewYearGoldPrimary else secondaryGlow,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = stringResource(R.string.welcome_badge),
+                            text = if (isNewYear) "✨ SPESIAL TAHUN BARU • ASISTEN EDITOR 1" else stringResource(R.string.welcome_badge),
                             style = MaterialTheme.typography.labelMedium.copy(
-                                letterSpacing = 1.1.sp,
+                                letterSpacing = 1.0.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = BrandTextPrimary
@@ -549,13 +589,13 @@ fun WelcomeScreen(
                         .border(
                             width = 3.dp,
                             brush = Brush.linearGradient(
-                                colors = listOf(BrandOrangeGlow, BrandCyanGlow)
+                                colors = listOf(primaryGlow, secondaryGlow)
                             ),
                             shape = CircleShape
                         )
                         .padding(6.dp)
                         .clip(CircleShape)
-                        .background(BrandNavy)
+                        .background(bgMid)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_launcher_foreground),
@@ -586,7 +626,7 @@ fun WelcomeScreen(
                     style = MaterialTheme.typography.titleMedium.copy(
                         lineHeight = 24.sp
                     ),
-                    color = BrandOrangeGlow,
+                    color = primaryGlow,
                     textAlign = TextAlign.Center
                 )
 
@@ -611,21 +651,27 @@ fun WelcomeScreen(
                         icon = Icons.Filled.School,
                         title = stringResource(R.string.welcome_feature_lessons),
                         subtitle = stringResource(R.string.welcome_feature_lessons_sub),
-                        accent = BrandCyanGlow,
+                        accent = secondaryGlow,
+                        surfaceColor = cardSurf,
+                        borderColor = cardBrd,
                         modifier = Modifier.weight(1f)
                     )
                     WelcomeFeatureCard(
                         icon = Icons.Filled.Visibility,
                         title = stringResource(R.string.welcome_feature_preview),
                         subtitle = stringResource(R.string.welcome_feature_preview_sub),
-                        accent = BrandOrangeGlow,
+                        accent = primaryGlow,
+                        surfaceColor = cardSurf,
+                        borderColor = cardBrd,
                         modifier = Modifier.weight(1f)
                     )
                     WelcomeFeatureCard(
                         icon = Icons.Filled.Verified,
                         title = stringResource(R.string.welcome_feature_check),
                         subtitle = stringResource(R.string.welcome_feature_check_sub),
-                        accent = BrandCyanGlow,
+                        accent = secondaryGlow,
+                        surfaceColor = cardSurf,
+                        borderColor = cardBrd,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -637,8 +683,8 @@ fun WelcomeScreen(
                     onClick = onStartClick,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BrandOrange,
-                        contentColor = Color.White
+                        containerColor = ctaContainer,
+                        contentColor = ctaContent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -693,12 +739,14 @@ private fun WelcomeFeatureCard(
     title: String,
     subtitle: String,
     accent: Color,
+    surfaceColor: Color,
+    borderColor: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = BrandCardSurface.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, BrandCardBorder),
+        color = surfaceColor.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
     ) {
         Column(

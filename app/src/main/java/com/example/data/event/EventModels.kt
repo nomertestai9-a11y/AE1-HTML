@@ -1,6 +1,7 @@
 package com.example.data.event
 
 import androidx.annotation.Keep
+import com.example.ui.theme.AppThemeStyle
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
@@ -33,11 +34,16 @@ val DEFAULT_HOME_TICKER_MESSAGES: List<String> = listOf(
 data class HomeBannerConfig(
     @DocumentId val id: String = HOME_BANNER_DOC_ID,
     val messages: List<String> = emptyList(),
+    val themeMode: String = AppThemeStyle.ACTIVE_DEFAULT.wireValue,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun effectiveMessages(): List<String> {
         val cleaned = messages.map { it.trim() }.filter { it.isNotEmpty() }.take(MAX_HOME_BANNER_MESSAGES)
         return cleaned.ifEmpty { DEFAULT_HOME_TICKER_MESSAGES }
+    }
+
+    fun effectiveThemeStyle(): AppThemeStyle {
+        return AppThemeStyle.fromRaw(themeMode)
     }
 }
 

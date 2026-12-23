@@ -14,6 +14,7 @@ import com.example.data.event.ExamGradeResult
 import com.example.data.event.HomeBannerConfig
 import com.example.data.event.SubmissionStatus
 import com.example.data.event.UiState
+import com.example.ui.theme.AppThemeStyle
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -309,8 +310,9 @@ class EventViewModel(
         if (!isAdmin || _isSavingBanner.value) return
         _isSavingBanner.value = true
         _statusBanner.value = null
+        val currentThemeWire = homeBannerState.value.effectiveThemeStyle().wireValue
         viewModelScope.launch {
-            val result = repository.saveHomeBanner(messages)
+            val result = repository.saveHomeBanner(messages, currentThemeWire)
             _isSavingBanner.value = false
             result.onSuccess {
                 val filledCount = messages.count { it.trim().isNotEmpty() }
@@ -321,6 +323,22 @@ class EventViewModel(
                 }
             }.onFailure { err ->
                 _statusBanner.value = "Gagal menyimpan teks Beranda: ${err.localizedMessage ?: "Periksa koneksi."}"
+            }
+        }
+    }
+
+    fun saveAppThemeStyle(style: AppThemeStyle) {
+        if (!isAdmin || _isSavingBanner.value) return
+        _isSavingBanner.value = true
+        _statusBanner.value = null
+        val existingMessages = homeBannerState.value.messages
+        viewModelScope.launch {
+            val result = repository.saveHomeBanner(existingMessages, style.wireValue)
+            _isSavingBanner.value = false
+            result.onSuccess {
+                _statusBanner.value = "Tema tampilan aplikasi diubah ke \"${style.label}\"!"
+            }.onFailure { err ->
+                _statusBanner.value = "Gagal mengubah tema aplikasi: ${err.localizedMessage ?: "Periksa koneksi."}"
             }
         }
     }

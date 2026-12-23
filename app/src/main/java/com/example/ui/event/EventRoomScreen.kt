@@ -104,6 +104,7 @@ import com.example.data.event.SubmissionStatus
 import com.example.data.event.UiState
 import com.example.data.event.formatCountdownMillis
 import com.example.data.event.formatDurationSeconds
+import com.example.ui.theme.AppThemeStyle
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -355,6 +356,7 @@ private fun EventRoomContent(
                 moderatingUid = moderatingUid,
                 onSaveConfig = viewModel::saveAdminConfig,
                 onSaveHomeBanner = viewModel::saveHomeBannerMessages,
+                onSaveAppThemeStyle = viewModel::saveAppThemeStyle,
                 onDisqualify = viewModel::disqualifyParticipant,
                 onRestore = viewModel::restoreParticipant,
                 modifier = Modifier.weight(1f)
@@ -1044,6 +1046,7 @@ private fun AdminTabContent(
     moderatingUid: String?,
     onSaveConfig: (EventConfig) -> Unit,
     onSaveHomeBanner: (List<String>) -> Unit,
+    onSaveAppThemeStyle: (AppThemeStyle) -> Unit,
     onDisqualify: (String, String) -> Unit,
     onRestore: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -1673,6 +1676,73 @@ private fun AdminTabContent(
                             Spacer(Modifier.width(6.dp))
                             Text("Nonaktifkan Event Sekarang")
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            val activeTheme = homeBanner.effectiveThemeStyle()
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Tema Tampilan Aplikasi",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Ganti tampilan seluruh aplikasi secara langsung tanpa update APK. Pilih Spesial Tahun Baru saat perayaan, lalu kembalikan ke Normal kapan saja.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        AppThemeStyle.entries.forEach { style ->
+                            val selected = activeTheme == style
+                            FilterChip(
+                                selected = selected,
+                                enabled = !isSavingBanner,
+                                onClick = {
+                                    if (!selected) {
+                                        onSaveAppThemeStyle(style)
+                                    }
+                                },
+                                label = {
+                                    val labelText = if (style == AppThemeStyle.NEW_YEAR) {
+                                        "✨ ${style.label}"
+                                    } else {
+                                        style.label
+                                    }
+                                    Text(labelText, maxLines = 1, softWrap = false)
+                                },
+                                modifier = Modifier.testTag("admin_theme_chip_${style.wireValue}")
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Tema aktif saat ini: ${activeTheme.label}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
                     }
                 }
             }
