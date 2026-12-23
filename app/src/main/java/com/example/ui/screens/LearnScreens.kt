@@ -54,6 +54,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -219,98 +220,95 @@ fun LearnScreen(
             }
         }
 
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primaryContainer,
-                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
-                                        )
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
                                     )
                                 )
-                                .combinedClickable(
-                                    interactionSource = headerInteraction,
-                                    indication = null,
-                                    onClick = {
-                                        if (adminTapCount < 7) {
-                                            adminTapCount += 1
-                                        }
-                                    },
-                                    onLongClick = {
-                                        if (adminTapCount >= 7) {
-                                            adminTapCount = 0
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onOpenEventRoom()
-                                        }
+                            )
+                            .combinedClickable(
+                                interactionSource = headerInteraction,
+                                indication = null,
+                                onClick = {
+                                    if (adminTapCount < 7) {
+                                        adminTapCount += 1
                                     }
-                                )
-                                .padding(horizontal = 18.dp, vertical = 18.dp)
-                                .testTag("home_hero_header")
+                                },
+                                onLongClick = {
+                                    if (adminTapCount >= 7) {
+                                        adminTapCount = 0
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onOpenEventRoom()
+                                    }
+                                }
+                            )
+                            .padding(horizontal = 18.dp, vertical = 18.dp)
+                            .testTag("home_hero_header")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(46.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(MaterialTheme.colorScheme.primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Code,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Belajar HTML Pemula",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                    Text(
-                                        text = "Bersama Asisten Editor 1",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Code,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Belajar HTML Pemula",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "Bersama Asisten Editor 1",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            TypewriterTickerText(
-                                messages = tickerMessages,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                    }
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        TypewriterTickerText(
+                            messages = tickerMessages,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
 
             // Event Ujian Berhadiah Entry Card (Locked until event day; live countdown visible without login)
-            item {
+            run {
                 val cfg = publicEventConfig
                 val isEventOpen = effectiveEventStatus == EventScheduleStatus.OPEN
                 val isEventUpcoming = effectiveEventStatus == EventScheduleStatus.UPCOMING && cfg != null
@@ -424,35 +422,43 @@ fun LearnScreen(
                 }
             }
 
-            // Chapter Filter Chips
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+            // Chapter Filter Chips (Pinned above lesson list)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = selectedChapter == null,
+                    onClick = { selectedChapter = null },
+                    label = { Text("Semua (${lessons.size})") },
+                    modifier = Modifier.testTag("chapter_filter_all")
+                )
+                chapters.forEach { ch ->
+                    val chapterLessons = lessons.filter { it.chapter == ch.number }
+                    val chDone = chapterLessons.count { it.id in completedLessonIds }
                     FilterChip(
-                        selected = selectedChapter == null,
-                        onClick = { selectedChapter = null },
-                        label = { Text("Semua (${lessons.size})") },
-                        modifier = Modifier.testTag("chapter_filter_all")
+                        selected = selectedChapter == ch.number,
+                        onClick = {
+                            selectedChapter = if (selectedChapter == ch.number) null else ch.number
+                        },
+                        label = { Text("${ch.shortTitle} ($chDone/${chapterLessons.size})") },
+                        modifier = Modifier.testTag("chapter_filter_${ch.number}")
                     )
-                    chapters.forEach { ch ->
-                        val chapterLessons = lessons.filter { it.chapter == ch.number }
-                        val chDone = chapterLessons.count { it.id in completedLessonIds }
-                        FilterChip(
-                            selected = selectedChapter == ch.number,
-                            onClick = {
-                                selectedChapter = if (selectedChapter == ch.number) null else ch.number
-                            },
-                            label = { Text("${ch.shortTitle} ($chDone/${chapterLessons.size})") },
-                            modifier = Modifier.testTag("chapter_filter_${ch.number}")
-                        )
-                    }
                 }
             }
+        }
 
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             items(visibleLessons, key = { it.id }) { lesson ->
                 val isDone = lesson.id in completedLessonIds
                 val isUnreleasedByAdmin = lesson.number > maxReleasedLesson

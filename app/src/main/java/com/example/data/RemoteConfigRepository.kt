@@ -42,7 +42,8 @@ data class RemoteAppConfig(
 
         val DEFAULT_EPISODE_URLS: Map<Int, String> = mapOf(
             1 to "https://youtu.be/PiCqBnX6J2Y",
-            2 to "https://youtu.be/zFF15Sjoeeg"
+            2 to "https://youtu.be/zFF15Sjoeeg",
+            3 to "https://youtu.be/TX0sDzF_Xpw"
         )
     }
 }
