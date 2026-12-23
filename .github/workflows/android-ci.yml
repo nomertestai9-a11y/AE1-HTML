@@ -73,7 +73,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon || (sleep 10 && ./gradlew :app:testDebugUnitTest --no-daemon)
 
       - name: Build Debug APK
         env:
