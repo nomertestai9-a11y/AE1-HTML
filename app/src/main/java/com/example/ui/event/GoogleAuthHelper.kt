@@ -24,10 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.GppGood
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -347,6 +347,7 @@ fun EventAuthGateScreen(
                                 scope = scope,
                                 onAuthCancelled = {
                                     isLoading = false
+                                    errorMessage = "Login Google dibatalkan atau ditolak oleh layanan Google. Jika baru memilih akun tapi kembali ke sini, pastikan SHA-1 APK sudah terdaftar di Firebase Console."
                                 }
                             )
                         },
@@ -367,7 +368,7 @@ fun EventAuthGateScreen(
                             Text("Menghubungkan…")
                         } else {
                             Icon(
-                                imageVector = Icons.Filled.Login,
+                                imageVector = Icons.AutoMirrored.Filled.Login,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp)
                             )

@@ -43,8 +43,30 @@ jobs:
               echo "Agar APK versi terbaru bisa langsung **update tanpa uninstall**, simpan satu \`debug.keystore\` tetap di GitHub Secret bernama \`DEBUG_KEYSTORE_BASE64\`."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          {
+            echo "### Sidik Jari (Fingerprint) untuk Firebase Console"
+            keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
+          fi
+
+      - name: Restore google-services.json for Firebase CI build
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f app/google-services.json ]; then
+            echo "Found app/google-services.json in repository."
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "Restoring app/google-services.json from GitHub Secret..."
+            if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"project_info"'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '\r\n ' | base64 -d > app/google-services.json
+            fi
+          else
+            echo "::error::File app/google-services.json tidak ditemukan dan Secret GOOGLE_SERVICES_JSON belum diatur! Upload app/google-services.json atau tambahkan isinya ke Settings -> Secrets and variables -> Actions dengan nama GOOGLE_SERVICES_JSON."
+            exit 1
           fi
 
       - name: Grant execute permission for gradlew
