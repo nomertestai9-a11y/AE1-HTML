@@ -351,6 +351,7 @@ class EventRepository(private val db: FirebaseFirestore) {
                 "durationMinutes" to config.durationMinutes.coerceIn(5L, 240L),
                 "chapterStart" to safeStart,
                 "chapterEnd" to safeEnd,
+                "roundNumber" to config.safeRoundNumber.toLong(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("event_configs").document(eventId).set(payload).await()

@@ -16,17 +16,24 @@ import com.example.data.event.SubmissionStatus
 import com.example.data.event.UiState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
 
 class EventViewModel(
     private val repository: EventRepository,
@@ -57,16 +64,34 @@ class EventViewModel(
             initialValue = UiState.Loading
         )
 
+    private val activeBucketIdFlow: Flow<String> = eventConfigState
+        .map { state ->
+            when (state) {
+                is UiState.Success -> state.data.submissionBucketId
+                is UiState.Error -> eventId
+                is UiState.Loading -> null
+            }
+        }
+        .filterNotNull()
+        .distinctUntilChanged()
+
+    private fun currentSubmissionBucketId(): String {
+        return (eventConfigState.value as? UiState.Success)?.data?.submissionBucketId ?: eventId
+    }
+
     val leaderboardState: StateFlow<UiState<List<EventSubmission>>> =
-        repository.observeLeaderboard(eventId = eventId, includeDisqualifiedForAdmin = false)
-            .map<List<EventSubmission>, UiState<List<EventSubmission>>> { UiState.Success(it) }
-            .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val root = firestoreError ?: error
-                emit(UiState.Error(root.message ?: "Gagal memuat papan peringkat."))
+        activeBucketIdFlow
+            .flatMapLatest { bucketId ->
+                repository.observeLeaderboard(eventId = bucketId, includeDisqualifiedForAdmin = false)
+                    .map<List<EventSubmission>, UiState<List<EventSubmission>>> { UiState.Success(it) }
+                    .catch { error ->
+                        val firestoreError = generateSequence(error) { it.cause }
+                            .filterIsInstance<FirebaseFirestoreException>()
+                            .firstOrNull()
+                        if (firestoreError == null && error is CancellationException) throw error
+                        val root = firestoreError ?: error
+                        emit(UiState.Error(root.message ?: "Gagal memuat papan peringkat."))
+                    }
             }
             .stateIn(
                 scope = viewModelScope,
@@ -75,15 +100,18 @@ class EventViewModel(
             )
 
     val mySubmissionState: StateFlow<UiState<EventSubmission?>> =
-        repository.observeMySubmission(eventId)
-            .map<EventSubmission?, UiState<EventSubmission?>> { UiState.Success(it) }
-            .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val root = firestoreError ?: error
-                emit(UiState.Error(root.message ?: "Gagal memuat status ujianmu."))
+        activeBucketIdFlow
+            .flatMapLatest { bucketId ->
+                repository.observeMySubmission(bucketId)
+                    .map<EventSubmission?, UiState<EventSubmission?>> { UiState.Success(it) }
+                    .catch { error ->
+                        val firestoreError = generateSequence(error) { it.cause }
+                            .filterIsInstance<FirebaseFirestoreException>()
+                            .firstOrNull()
+                        if (firestoreError == null && error is CancellationException) throw error
+                        val root = firestoreError ?: error
+                        emit(UiState.Error(root.message ?: "Gagal memuat status ujianmu."))
+                    }
             }
             .stateIn(
                 scope = viewModelScope,
@@ -92,37 +120,40 @@ class EventViewModel(
             )
 
     val adminParticipantsState: StateFlow<UiState<List<AdminParticipantRow>>> = if (isAdmin) {
-        combine(
-            repository.observeLeaderboard(eventId = eventId, includeDisqualifiedForAdmin = true),
-            repository.observeAdminContacts(eventId)
-        ) { submissions, contactsByUid ->
-            val waCounts = contactsByUid.values
-                .map { normalizePhone(it.whatsappNumber) }
-                .filter { it.isNotBlank() }
-                .groupingBy { it }
-                .eachCount()
+        activeBucketIdFlow
+            .flatMapLatest { bucketId ->
+                combine(
+                    repository.observeLeaderboard(eventId = bucketId, includeDisqualifiedForAdmin = true),
+                    repository.observeAdminContacts(bucketId)
+                ) { submissions, contactsByUid ->
+                    val waCounts = contactsByUid.values
+                        .map { normalizePhone(it.whatsappNumber) }
+                        .filter { it.isNotBlank() }
+                        .groupingBy { it }
+                        .eachCount()
 
-            val rows = submissions.map { sub ->
-                val contact = contactsByUid[sub.userId.ifBlank { sub.id }]
-                val normalizedWa = contact?.whatsappNumber?.let(::normalizePhone).orEmpty()
-                val dupWa = normalizedWa.isNotBlank() && (waCounts[normalizedWa] ?: 0) > 1
-                val fast = sub.score >= 95L && sub.durationSeconds < 25L
-                AdminParticipantRow(
-                    submission = sub,
-                    contact = contact,
-                    duplicateWhatsapp = dupWa,
-                    suspiciouslyFast = fast
-                )
-            }
-            UiState.Success(rows) as UiState<List<AdminParticipantRow>>
-        }
-            .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val root = firestoreError ?: error
-                emit(UiState.Error(root.message ?: "Gagal memuat data peserta admin."))
+                    val rows = submissions.map { sub ->
+                        val contact = contactsByUid[sub.userId.ifBlank { sub.id }]
+                        val normalizedWa = contact?.whatsappNumber?.let(::normalizePhone).orEmpty()
+                        val dupWa = normalizedWa.isNotBlank() && (waCounts[normalizedWa] ?: 0) > 1
+                        val fast = sub.score >= 95L && sub.durationSeconds < 25L
+                        AdminParticipantRow(
+                            submission = sub,
+                            contact = contact,
+                            duplicateWhatsapp = dupWa,
+                            suspiciouslyFast = fast
+                        )
+                    }
+                    UiState.Success(rows) as UiState<List<AdminParticipantRow>>
+                }
+                    .catch { error ->
+                        val firestoreError = generateSequence(error) { it.cause }
+                            .filterIsInstance<FirebaseFirestoreException>()
+                            .firstOrNull()
+                        if (firestoreError == null && error is CancellationException) throw error
+                        val root = firestoreError ?: error
+                        emit(UiState.Error(root.message ?: "Gagal memuat data peserta admin."))
+                    }
             }
             .stateIn(
                 scope = viewModelScope,
@@ -225,12 +256,13 @@ class EventViewModel(
         val started = _examStartedAtMillis.value ?: System.currentTimeMillis()
         val durationSec = ((System.currentTimeMillis() - started) / 1000L).coerceAtLeast(1L)
         val grade = EventExamData.gradeBab1Exam(_examCode.value.text)
+        val bucketId = currentSubmissionBucketId()
 
         _isSubmitting.value = true
         _statusBanner.value = null
         viewModelScope.launch {
             val result = repository.submitExamResult(
-                eventId = eventId,
+                eventId = bucketId,
                 fullName = _participantFullName.value,
                 whatsappNumber = _participantWa.value,
                 fixedCount = grade.fixedCount,
@@ -252,16 +284,20 @@ class EventViewModel(
 
     fun saveAdminConfig(config: EventConfig) {
         if (!isAdmin || _isSavingConfig.value) return
+        val previousRound = (eventConfigState.value as? UiState.Success)?.data?.safeRoundNumber ?: 1
         _isSavingConfig.value = true
         _statusBanner.value = null
         viewModelScope.launch {
             val result = repository.saveEventConfig(config.copy(id = eventId))
             _isSavingConfig.value = false
             result.onSuccess {
+                if (config.safeRoundNumber != previousRound) {
+                    _lastGradeResult.value = null
+                }
                 _statusBanner.value = if (config.published) {
-                    "Event berhasil disimpan & AKTIF (${config.examRangeLabel})!"
+                    "Event berhasil disimpan & AKTIF (Sesi #${config.safeRoundNumber} • ${config.examRangeLabel})!"
                 } else {
-                    "Event disimpan sebagai NONAKTIF (disembunyikan dari peserta)."
+                    "Event Sesi #${config.safeRoundNumber} disimpan sebagai NONAKTIF (disembunyikan dari peserta)."
                 }
             }.onFailure { err ->
                 _statusBanner.value = "Gagal menyimpan pengaturan: ${err.localizedMessage ?: "Periksa koneksi."}"
@@ -291,11 +327,12 @@ class EventViewModel(
 
     fun disqualifyParticipant(targetUserId: String, reason: String) {
         if (!isAdmin) return
+        val bucketId = currentSubmissionBucketId()
         _moderatingUid.value = targetUserId
         viewModelScope.launch {
             val finalReason = reason.trim().ifBlank { "Indikasi kecurangan / akun ganda" }
             val result = repository.updateSubmissionModeration(
-                eventId = eventId,
+                eventId = bucketId,
                 targetUserId = targetUserId,
                 newStatus = SubmissionStatus.DISQUALIFIED,
                 reason = finalReason
@@ -311,10 +348,11 @@ class EventViewModel(
 
     fun restoreParticipant(targetUserId: String) {
         if (!isAdmin) return
+        val bucketId = currentSubmissionBucketId()
         _moderatingUid.value = targetUserId
         viewModelScope.launch {
             val result = repository.updateSubmissionModeration(
-                eventId = eventId,
+                eventId = bucketId,
                 targetUserId = targetUserId,
                 newStatus = SubmissionStatus.ACTIVE,
                 reason = null

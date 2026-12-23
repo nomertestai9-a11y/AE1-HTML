@@ -42,6 +42,7 @@ service cloud.firestore {
              data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
              data.chapterStart is int && data.chapterStart >= 1 && data.chapterStart <= 10 &&
              data.chapterEnd is int && data.chapterEnd >= data.chapterStart && data.chapterEnd <= 10 &&
+             (!('roundNumber' in data) || (data.roundNumber is int && data.roundNumber >= 1 && data.roundNumber <= 999)) &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
@@ -96,7 +97,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'title', 'description', 'prizeText', 'winnerCount', 'status',
                          'published', 'opensAtEpochMillis', 'closesAtEpochMillis',
-                         'durationMinutes', 'chapterStart', 'chapterEnd', 'updatedAt'
+                         'durationMinutes', 'chapterStart', 'chapterEnd', 'roundNumber', 'updatedAt'
                        ]) &&
                        isValidEventConfig(incoming());
       allow update: if isSignedIn() &&
@@ -106,7 +107,7 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'title', 'description', 'prizeText', 'winnerCount', 'status',
                          'published', 'opensAtEpochMillis', 'closesAtEpochMillis',
-                         'durationMinutes', 'chapterStart', 'chapterEnd', 'updatedAt'
+                         'durationMinutes', 'chapterStart', 'chapterEnd', 'roundNumber', 'updatedAt'
                        ]);
       allow delete: if isSignedIn() && isValidId(eventId) && isAdmin();
     }

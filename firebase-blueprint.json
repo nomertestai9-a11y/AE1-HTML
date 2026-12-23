@@ -50,6 +50,10 @@
           "type": "integer",
           "description": "Ending chapter number covered by the exam (chapterStart-10)."
         },
+        "roundNumber": {
+          "type": "integer",
+          "description": "Event edition/round number (1-999); each new round opens a separate 1-attempt submission & leaderboard bucket."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",

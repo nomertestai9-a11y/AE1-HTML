@@ -123,15 +123,15 @@ fun EventExamScreen(
                         }
                         Column {
                             Text(
-                                text = "Ujian: $TOTAL_EXAM_BUGS Bug HTML",
+                                text = "Ujian: $TOTAL_EXAM_BUGS Kesalahan HTML",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
                             Text(
-                                text = "Tanpa petunjuk & auto-fix",
+                                text = "Kerjakan mandiri • 1 benar = 5 poin",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -228,7 +228,7 @@ fun EventExamScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Cari & perbaiki 20 kesalahan kode di bawah. Peserta: $participantName",
+                    text = "Temukan & perbaiki 20 kesalahan kode HTML (1 benar = 5 poin). Peserta: $participantName",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )

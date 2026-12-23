@@ -13,6 +13,14 @@ const val MAX_HOME_BANNER_LENGTH = 180
 const val BOOTSTRAP_ADMIN_EMAIL = "nomertestai9@gmail.com"
 const val TOTAL_EXAM_BUGS = 20
 
+const val DEFAULT_EVENT_DESCRIPTION =
+    "Temukan dan perbaiki 20 kesalahan kode HTML secara mandiri. Setiap 1 jawaban benar bernilai 5 poin (maks. 100) — nilai tertinggi & tercepat jadi juara!"
+
+private val LEGACY_EVENT_DESCRIPTIONS = setOf(
+    "Temukan & perbaiki 20 kesalahan kode HTML tanpa tombol petunjuk atau perbaiki otomatis. 1 akun Google hanya dapat mengirim 1 jawaban.",
+    "Temukan & perbaiki 20 kesalahan kode HTML tanpa tombol petunjuk atau perbaiki otomatis. Hadiah dikirim lewat konfirmasi WhatsApp."
+)
+
 val DEFAULT_HOME_TICKER_MESSAGES: List<String> = listOf(
     "Sudahkah kamu belajar HTML hari ini? Yuk lanjutkan satu pelajaran dulu!",
     "Waspada penipuan! Admin Asisten Editor 1 tidak pernah meminta biaya apa pun.",
@@ -63,7 +71,7 @@ enum class SubmissionStatus(val wireValue: String, val label: String) {
 data class EventConfig(
     @DocumentId val id: String = DEFAULT_EVENT_ID,
     val title: String = "Event Ujian Bab 1: 20 Bug HTML",
-    val description: String = "Temukan & perbaiki 20 kesalahan kode HTML tanpa tombol petunjuk atau perbaiki otomatis. 1 akun Google hanya dapat mengirim 1 jawaban.",
+    val description: String = DEFAULT_EVENT_DESCRIPTION,
     val prizeText: String = "Rp 100.000",
     val winnerCount: Long = 3L,
     val status: String = EventScheduleStatus.UPCOMING.wireValue,
@@ -73,6 +81,7 @@ data class EventConfig(
     val durationMinutes: Long = 30L,
     val chapterStart: Long = 1L,
     val chapterEnd: Long = 1L,
+    val roundNumber: Long = 1L,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     val scheduleStatus: EventScheduleStatus
@@ -90,11 +99,30 @@ data class EventConfig(
     val lessonEndNumber: Int
         get() = safeChapterEnd * 10
 
+    val displayDescription: String
+        get() {
+            val trimmed = description.trim()
+            return if (trimmed.isEmpty() || trimmed in LEGACY_EVENT_DESCRIPTIONS) {
+                DEFAULT_EVENT_DESCRIPTION
+            } else {
+                trimmed
+            }
+        }
+
+    val safeRoundNumber: Int
+        get() = roundNumber.toInt().coerceIn(1, 999)
+
+    val submissionBucketId: String
+        get() {
+            val baseId = id.ifBlank { DEFAULT_EVENT_ID }
+            return if (safeRoundNumber <= 1) baseId else "${baseId}_r$safeRoundNumber"
+        }
+
     val examRangeLabel: String
         get() = if (safeChapterStart == safeChapterEnd) {
-            "Bab $safeChapterStart (Pelajaran #$lessonStartNumber–#$lessonEndNumber)"
+            "Bab $safeChapterStart"
         } else {
-            "Bab $safeChapterStart–$safeChapterEnd (Pelajaran #$lessonStartNumber–#$lessonEndNumber)"
+            "Bab $safeChapterStart–$safeChapterEnd"
         }
 
     companion object {
@@ -102,7 +130,7 @@ data class EventConfig(
             return EventConfig(
                 id = DEFAULT_EVENT_ID,
                 title = "Event Ujian Bab 1: 20 Bug HTML",
-                description = "Temukan & perbaiki 20 kesalahan kode HTML tanpa tombol petunjuk atau perbaiki otomatis. Hadiah dikirim lewat konfirmasi WhatsApp.",
+                description = DEFAULT_EVENT_DESCRIPTION,
                 prizeText = "Rp 100.000",
                 winnerCount = 3L,
                 status = EventScheduleStatus.UPCOMING.wireValue,
@@ -111,7 +139,8 @@ data class EventConfig(
                 closesAtEpochMillis = nowMillis + 86_400_000L,
                 durationMinutes = 30L,
                 chapterStart = 1L,
-                chapterEnd = 1L
+                chapterEnd = 1L,
+                roundNumber = 1L
             )
         }
     }

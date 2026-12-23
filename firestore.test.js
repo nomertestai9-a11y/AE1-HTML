@@ -45,6 +45,7 @@ function validConfigPayload(overrides = {}) {
     durationMinutes: 30,
     chapterStart: 1,
     chapterEnd: 1,
+    roundNumber: 1,
     updatedAt: new Date(now - 1000),
     ...overrides,
   };
@@ -209,11 +210,25 @@ test("Event config: verified admin can write; spoofed email & regular users cann
       updatedAt: new Date(Date.now() - 500),
     })
   );
+  // Admin can advance roundNumber to 2, invalid roundNumber (0 or 1000) rejected
+  await assertSucceeds(
+    adminDb.collection("event_configs").doc(EVENT_ID).update({
+      roundNumber: 2,
+      updatedAt: new Date(Date.now() - 350),
+    })
+  );
+  await assertFails(
+    adminDb.collection("event_configs").doc(EVENT_ID).update({
+      roundNumber: 0,
+      updatedAt: new Date(Date.now() - 320),
+    })
+  );
+
   // Deactivated (published: false) event hidden from regular users, visible to admin
   await assertSucceeds(
     adminDb.collection("event_configs").doc(EVENT_ID).update({
       published: false,
-      updatedAt: new Date(Date.now() - 400),
+      updatedAt: new Date(Date.now() - 300),
     })
   );
   await assertFails(aliceDb.collection("event_configs").doc(EVENT_ID).get());
@@ -262,6 +277,23 @@ test("Atomic exam submission creates paired contact + submission; rejects forged
     validSubmissionPayload(BOB_UID, { id: BOB_UID })
   );
   await assertFails(idPoisonBatch.commit());
+
+  // Same participant can participate once in Round 2 (bab_1_r2) even after completing Round 1 (bab_1)
+  const ROUND2_ID = "bab_1_r2";
+  const round2Ref = aliceDb.collection("events").doc(ROUND2_ID);
+  const round2Batch = aliceDb.batch();
+  round2Batch.set(round2Ref.collection("contacts").doc(ALICE_UID), validContactPayload(ALICE_UID, { eventId: ROUND2_ID }));
+  round2Batch.set(round2Ref.collection("submissions").doc(ALICE_UID), validSubmissionPayload(ALICE_UID, { eventId: ROUND2_ID }));
+  await assertSucceeds(round2Batch.commit());
+
+  // Duplicate submission inside Round 2 still fails
+  await assertFails(
+    round2Ref.collection("submissions").doc(ALICE_UID).update({
+      score: 100,
+      fixedCount: 20,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
 });
 
 test("PII isolation: WhatsApp contact is strictly owner and admin only", async () => {

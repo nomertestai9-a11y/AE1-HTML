@@ -89,6 +89,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.event.AdminParticipantRow
+import com.example.data.event.DEFAULT_EVENT_DESCRIPTION
 import com.example.data.event.DEFAULT_HOME_TICKER_MESSAGES
 import com.example.data.event.EventConfig
 import com.example.data.event.EventRepository
@@ -623,7 +624,7 @@ private fun ExamLobbyTabContent(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "Materi: ${config.examRangeLabel}",
+                                    text = "Sesi #${config.safeRoundNumber} • Materi: ${config.examRangeLabel}",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -640,7 +641,7 @@ private fun ExamLobbyTabContent(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = config.description,
+                            text = config.displayDescription,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
                         )
@@ -841,7 +842,7 @@ private fun ExamLobbyTabContent(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "Daftar Masuk Ujian (20 Bug HTML)",
+                                    text = "Daftar Masuk Ujian",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1054,35 +1055,56 @@ private fun AdminTabContent(
     var bannerSlot5 by remember(homeBanner.messages) { mutableStateOf(homeBanner.messages.getOrNull(4).orEmpty()) }
 
     var title by remember(currentConfig.id, currentConfig.title) { mutableStateOf(currentConfig.title) }
+    var description by remember(currentConfig.id, currentConfig.description) {
+        mutableStateOf(currentConfig.displayDescription)
+    }
     var prizeText by remember(currentConfig.id, currentConfig.prizeText) { mutableStateOf(currentConfig.prizeText) }
     var winnerCountText by remember(currentConfig.id, currentConfig.winnerCount) { mutableStateOf(currentConfig.winnerCount.toString()) }
     var published by remember(currentConfig.id, currentConfig.published) { mutableStateOf(currentConfig.published) }
     var chapterStart by remember(currentConfig.id, currentConfig.chapterStart) { mutableIntStateOf(currentConfig.safeChapterStart) }
     var chapterEnd by remember(currentConfig.id, currentConfig.chapterEnd) { mutableIntStateOf(currentConfig.safeChapterEnd) }
+    var roundNumber by remember(currentConfig.id, currentConfig.roundNumber) { mutableIntStateOf(currentConfig.safeRoundNumber) }
     var status by remember(currentConfig.id, currentConfig.status) { mutableStateOf(currentConfig.scheduleStatus) }
     var opensAt by remember(currentConfig.id, currentConfig.opensAtEpochMillis) { mutableLongStateOf(currentConfig.opensAtEpochMillis) }
     var closesAt by remember(currentConfig.id, currentConfig.closesAtEpochMillis) { mutableLongStateOf(currentConfig.closesAtEpochMillis) }
+
+    val initialOpenMins = ((currentConfig.closesAtEpochMillis - currentConfig.opensAtEpochMillis).coerceAtLeast(60_000L) / 60_000L)
+    var openDaysText by remember(currentConfig.id, currentConfig.opensAtEpochMillis, currentConfig.closesAtEpochMillis) {
+        mutableStateOf((initialOpenMins / 1440L).toString())
+    }
+    var openHoursText by remember(currentConfig.id, currentConfig.opensAtEpochMillis, currentConfig.closesAtEpochMillis) {
+        mutableStateOf(((initialOpenMins % 1440L) / 60L).toString())
+    }
+    var openMinutesText by remember(currentConfig.id, currentConfig.opensAtEpochMillis, currentConfig.closesAtEpochMillis) {
+        mutableStateOf((initialOpenMins % 60L).toString())
+    }
 
     var countdownDaysText by remember { mutableStateOf("0") }
     var countdownHoursText by remember { mutableStateOf("1") }
     var countdownMinutesText by remember { mutableStateOf("0") }
 
+    fun currentOpenDurationMillis(): Long {
+        val d = openDaysText.toLongOrNull() ?: 0L
+        val h = openHoursText.toLongOrNull() ?: 0L
+        val m = openMinutesText.toLongOrNull() ?: 0L
+        return (((d * 86_400L) + (h * 3_600L) + (m * 60L)) * 1_000L).coerceAtLeast(60_000L)
+    }
+
     var pendingDisqualifyRow by remember { mutableStateOf<AdminParticipantRow?>(null) }
     var disqualifyReason by remember { mutableStateOf("") }
 
-    val previewLessonStart = ((chapterStart - 1) * 10) + 1
-    val previewLessonEnd = chapterEnd * 10
     val previewRangeLabel = if (chapterStart == chapterEnd) {
-        "Bab $chapterStart (Pelajaran #$previewLessonStart–#$previewLessonEnd)"
+        "Bab $chapterStart"
     } else {
-        "Bab $chapterStart–$chapterEnd (Pelajaran #$previewLessonStart–#$previewLessonEnd)"
+        "Bab $chapterStart–$chapterEnd"
     }
 
     val previewCountdown = when (status) {
         EventScheduleStatus.UPCOMING -> "Dibuka dalam ${formatCountdownMillis(opensAt - nowMillis)}"
-        EventScheduleStatus.OPEN -> "Ditutup dalam ${formatCountdownMillis(closesAt - nowMillis)}"
+        EventScheduleStatus.OPEN -> "Sedang dibuka • Sisa ${formatCountdownMillis(closesAt - nowMillis)}"
         EventScheduleStatus.CLOSED -> "Status: Event ditutup"
     }
+    val previewOpenDuration = formatCountdownMillis((closesAt - opensAt).coerceAtLeast(0L))
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -1162,6 +1184,16 @@ private fun AdminTabContent(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it.take(240) },
+                        label = { Text("Deskripsi & Aturan Ujian") },
+                        singleLine = false,
+                        maxLines = 3,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_event_description_input")
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = prizeText,
@@ -1178,6 +1210,69 @@ private fun AdminTabContent(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+
+                    HorizontalDivider()
+
+                    // Sesi / Gelombang Event (agar event berikutnya punya pendaftaran & peringkat baru)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Sesi / Edisi Event (Reset Ujian Baru)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Naikkan nomor sesi setiap mengadakan ujian ke-2, ke-3, dst. Peserta dari sesi sebelumnya bisa ikut 1× lagi dan papan peringkat dimulai baru.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ChapterStepperControl(
+                                label = "Sesi Event",
+                                value = roundNumber,
+                                canDecrement = roundNumber > 1,
+                                canIncrement = roundNumber < 999,
+                                onDecrement = { roundNumber = (roundNumber - 1).coerceAtLeast(1) },
+                                onIncrement = { roundNumber = (roundNumber + 1).coerceAtMost(999) },
+                                testTagPrefix = "event_round",
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    roundNumber = (currentConfig.safeRoundNumber + 1).coerceAtMost(999)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("admin_next_round_button")
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Sesi Baru (#${(currentConfig.safeRoundNumber + 1).coerceAtMost(999)})",
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (roundNumber != currentConfig.safeRoundNumber) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Sesi berubah (#${currentConfig.safeRoundNumber} → #$roundNumber). Tekan \"Simpan & Terapkan Event\" di bawah untuk membuka pendaftaran & peringkat baru.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
                     }
 
                     HorizontalDivider()
@@ -1266,15 +1361,22 @@ private fun AdminTabContent(
                                     onClick = {
                                         status = opt
                                         val now = System.currentTimeMillis()
-                                        if (opt == EventScheduleStatus.OPEN && closesAt <= now) {
+                                        if (opt == EventScheduleStatus.OPEN) {
                                             opensAt = now
-                                            closesAt = now + 86_400_000L
+                                            closesAt = now + currentOpenDurationMillis()
                                         }
                                     },
                                     label = { Text(opt.label) }
                                 )
                             }
                         }
+
+                        Text(
+                            text = "1. Hitung Mundur Sebelum Event Dibuka",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
@@ -1318,7 +1420,7 @@ private fun AdminTabContent(
                                 val safeMillis = totalMillis.coerceAtLeast(60_000L)
                                 val now = System.currentTimeMillis()
                                 opensAt = now + safeMillis
-                                closesAt = opensAt + 86_400_000L
+                                closesAt = opensAt + currentOpenDurationMillis()
                                 status = EventScheduleStatus.UPCOMING
                                 published = true
                             },
@@ -1333,7 +1435,7 @@ private fun AdminTabContent(
                         }
 
                         Text(
-                            text = "Preset Cepat:",
+                            text = "Preset Cepat Waktu Buka:",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1345,18 +1447,18 @@ private fun AdminTabContent(
                                 onClick = {
                                     val now = System.currentTimeMillis()
                                     opensAt = now
-                                    closesAt = now + 86_400_000L
+                                    closesAt = now + currentOpenDurationMillis()
                                     status = EventScheduleStatus.OPEN
                                     published = true
                                 },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Buka 24j", maxLines = 1) }
+                            ) { Text("Buka Skrg", maxLines = 1) }
                             OutlinedButton(
                                 onClick = {
                                     val now = System.currentTimeMillis()
                                     opensAt = now + 600_000L
-                                    closesAt = opensAt + 86_400_000L
+                                    closesAt = opensAt + currentOpenDurationMillis()
                                     status = EventScheduleStatus.UPCOMING
                                     published = true
                                 },
@@ -1367,7 +1469,7 @@ private fun AdminTabContent(
                                 onClick = {
                                     val now = System.currentTimeMillis()
                                     opensAt = now + 3_600_000L
-                                    closesAt = opensAt + 86_400_000L
+                                    closesAt = opensAt + currentOpenDurationMillis()
                                     status = EventScheduleStatus.UPCOMING
                                     published = true
                                 },
@@ -1378,7 +1480,7 @@ private fun AdminTabContent(
                                 onClick = {
                                     val now = System.currentTimeMillis()
                                     opensAt = now + 86_400_000L
-                                    closesAt = opensAt + 86_400_000L
+                                    closesAt = opensAt + currentOpenDurationMillis()
                                     status = EventScheduleStatus.UPCOMING
                                     published = true
                                 },
@@ -1387,18 +1489,107 @@ private fun AdminTabContent(
                             ) { Text("+1 Hari", maxLines = 1) }
                         }
 
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                        Text(
+                            text = "2. Durasi Event Sedang Dibuka (Lama Ujian Berlangsung)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = openDaysText,
+                                onValueChange = {
+                                    openDaysText = it.filter(Char::isDigit).take(2)
+                                    val base = if (status == EventScheduleStatus.OPEN) System.currentTimeMillis().also { t -> opensAt = t } else opensAt
+                                    closesAt = base + currentOpenDurationMillis()
+                                },
+                                label = { Text("Hari") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("admin_open_days_input")
+                            )
+                            OutlinedTextField(
+                                value = openHoursText,
+                                onValueChange = {
+                                    openHoursText = it.filter(Char::isDigit).take(2)
+                                    val base = if (status == EventScheduleStatus.OPEN) System.currentTimeMillis().also { t -> opensAt = t } else opensAt
+                                    closesAt = base + currentOpenDurationMillis()
+                                },
+                                label = { Text("Jam") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("admin_open_hours_input")
+                            )
+                            OutlinedTextField(
+                                value = openMinutesText,
+                                onValueChange = {
+                                    openMinutesText = it.filter(Char::isDigit).take(3)
+                                    val base = if (status == EventScheduleStatus.OPEN) System.currentTimeMillis().also { t -> opensAt = t } else opensAt
+                                    closesAt = base + currentOpenDurationMillis()
+                                },
+                                label = { Text("Menit") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("admin_open_minutes_input")
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            listOf(
+                                Triple("30 Mnt", Triple("0", "0", "30"), 1_800_000L),
+                                Triple("1 Jam", Triple("0", "1", "0"), 3_600_000L),
+                                Triple("2 Jam", Triple("0", "2", "0"), 7_200_000L),
+                                Triple("24 Jam", Triple("1", "0", "0"), 86_400_000L)
+                            ).forEach { (label, parts, durMillis) ->
+                                OutlinedButton(
+                                    onClick = {
+                                        openDaysText = parts.first
+                                        openHoursText = parts.second
+                                        openMinutesText = parts.third
+                                        val base = if (status == EventScheduleStatus.OPEN) System.currentTimeMillis().also { opensAt = it } else opensAt
+                                        closesAt = base + durMillis
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(label, maxLines = 1)
+                                }
+                            }
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "Preview: $previewCountdown",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Preview: $previewCountdown",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Lama event dibuka: $previewOpenDuration",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                )
+                            }
                         }
                     }
 
@@ -1407,6 +1598,7 @@ private fun AdminTabContent(
                             onSaveConfig(
                                 currentConfig.copy(
                                     title = title,
+                                    description = description.trim().ifBlank { DEFAULT_EVENT_DESCRIPTION },
                                     prizeText = prizeText,
                                     winnerCount = winnerCountText.toLongOrNull()?.coerceIn(1L, 100L) ?: 3L,
                                     status = status.wireValue,
@@ -1414,7 +1606,8 @@ private fun AdminTabContent(
                                     opensAtEpochMillis = opensAt,
                                     closesAtEpochMillis = closesAt,
                                     chapterStart = chapterStart.toLong(),
-                                    chapterEnd = chapterEnd.toLong()
+                                    chapterEnd = chapterEnd.toLong(),
+                                    roundNumber = roundNumber.toLong()
                                 )
                             )
                         },
@@ -1448,6 +1641,7 @@ private fun AdminTabContent(
                                 onSaveConfig(
                                     currentConfig.copy(
                                         title = title,
+                                        description = description.trim().ifBlank { DEFAULT_EVENT_DESCRIPTION },
                                         prizeText = prizeText,
                                         winnerCount = winnerCountText.toLongOrNull()?.coerceIn(1L, 100L) ?: 3L,
                                         status = EventScheduleStatus.CLOSED.wireValue,
@@ -1455,7 +1649,8 @@ private fun AdminTabContent(
                                         opensAtEpochMillis = opensAt,
                                         closesAtEpochMillis = closesAt,
                                         chapterStart = chapterStart.toLong(),
-                                        chapterEnd = chapterEnd.toLong()
+                                        chapterEnd = chapterEnd.toLong(),
+                                        roundNumber = roundNumber.toLong()
                                     )
                                 )
                             },
