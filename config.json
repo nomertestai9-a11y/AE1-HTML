@@ -1,9 +1,9 @@
 {
   "maxReleasedLesson": 3,
-  "latestVersionCode": 9,
-  "latestVersionName": "1.0.9",
-  "releaseNotes": "Fitur Uji Skill HTML, tema gelap terkunci, teks ketikan Beranda & perbaikan preview.",
-  "apkDownloadUrl": "https://github.com/nomertestai9-a11y/AE1-HTML/releases/download/v1.0.9/app-debug.apk",
+  "latestVersionCode": 21,
+  "latestVersionName": "1.0.19",
+  "releaseNotes": "Pembaruan AE1 HTML v1.0.19\n\n• Penambahan materi dan pelajaran HTML terbaru.\n• Peningkatan performa agar aplikasi lebih ringan dan responsif.\n• Perbaikan bug minor untuk kenyamanan belajar yang lebih stabil.\n• Penyempurnaan tampilan antarmuka pengguna.\n\nTerima kasih telah belajar bersama Asisten Editor 1!\n",
+  "apkDownloadUrl": "https://github.com/nomertestai9-a11y/AE1-HTML/releases/download/v1.0.19/app-debug.apk",
   "youtubeChannelUrl": "https://www.youtube.com/@AsistenEditor1",
   "whatsappUrl": "",
   "telegramUrl": "",
